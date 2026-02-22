@@ -1,36 +1,139 @@
 import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
-import { Play } from 'lucide-react';
+import { Play, Pause } from 'lucide-react';
+import { useEffect, useRef, useCallback } from 'react';
+import { SectionId } from '@/types/projectSpec';
+
+const TRACK_SECTION_MAP: { label: string; trackKey: 'bottomBanner' | 'qrCode' | 'music' | 'voice'; color: string; sectionId: SectionId }[] = [
+  { label: 'BOTTOM BANNER', trackKey: 'bottomBanner', color: 'bg-track-banner', sectionId: 'banner' },
+  { label: 'QR CODE', trackKey: 'qrCode', color: 'bg-track-qr', sectionId: 'qr' },
+  { label: 'MUSIC', trackKey: 'music', color: 'bg-track-music', sectionId: 'music' },
+  { label: 'VOICE & SCRIPT', trackKey: 'voice', color: 'bg-track-voice', sectionId: 'voice' },
+];
 
 export function Timeline() {
   const scenes = useStudioStore((s) => s.spec.scenes);
   const selectedSceneId = useStudioStore((s) => s.ui.selectedSceneId);
+  const currentTimeSec = useStudioStore((s) => s.ui.currentTimeSec);
+  const isPlaying = useStudioStore((s) => s.ui.isPlaying);
   const setSelectedScene = useStudioStore((s) => s.setSelectedScene);
-  const { bottomBanner, qrCode, music, voice } = useStudioStore((s) => s.spec.tracks);
+  const setSection = useStudioStore((s) => s.setSection);
+  const setCurrentTime = useStudioStore((s) => s.setCurrentTime);
+  const setIsPlaying = useStudioStore((s) => s.setIsPlaying);
+  const tracks = useStudioStore((s) => s.spec.tracks);
 
-  const tracks = [
-    { label: 'BOTTOM BANNER', enabled: bottomBanner.enabled, color: 'bg-track-banner' },
-    { label: 'QR CODE', enabled: qrCode.enabled, color: 'bg-track-qr' },
-    { label: 'MUSIC', enabled: music.enabled, color: 'bg-track-music' },
-    { label: 'VOICE & SCRIPT', enabled: voice.enabled, color: 'bg-track-voice' },
-  ];
+  const totalDuration = scenes.length > 0 ? scenes[scenes.length - 1].endSec : 30;
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const isDragging = useRef(false);
+
+  // Playback logic
+  useEffect(() => {
+    if (!isPlaying) return;
+    const interval = setInterval(() => {
+      const store = useStudioStore.getState();
+      const next = store.ui.currentTimeSec + 0.1;
+      const total = store.spec.scenes.length > 0 ? store.spec.scenes[store.spec.scenes.length - 1].endSec : 30;
+      if (next >= total) {
+        store.setCurrentTime(0);
+        store.setIsPlaying(false);
+      } else {
+        store.setCurrentTime(next);
+        // Update selected scene based on time
+        const scene = store.spec.scenes.find((s) => next >= s.startSec && next < s.endSec);
+        if (scene && scene.id !== store.ui.selectedSceneId) {
+          store.setSelectedScene(scene.id);
+        }
+      }
+    }, 100);
+    return () => clearInterval(interval);
+  }, [isPlaying]);
+
+  const handlePlayToggle = () => {
+    if (isPlaying) {
+      setIsPlaying(false);
+    } else {
+      if (currentTimeSec >= totalDuration) {
+        setCurrentTime(0);
+      }
+      setIsPlaying(true);
+    }
+  };
+
+  // Draggable playhead
+  const getTimeFromX = useCallback((clientX: number) => {
+    if (!timelineRef.current) return 0;
+    const rect = timelineRef.current.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    return ratio * totalDuration;
+  }, [totalDuration]);
+
+  const handleTimelineMouseDown = (e: React.MouseEvent) => {
+    isDragging.current = true;
+    const t = getTimeFromX(e.clientX);
+    setCurrentTime(t);
+    setIsPlaying(false);
+    const scene = scenes.find((s) => t >= s.startSec && t < s.endSec) || scenes[scenes.length - 1];
+    if (scene) setSelectedScene(scene.id);
+  };
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDragging.current) return;
+      const t = getTimeFromX(e.clientX);
+      setCurrentTime(t);
+      const store = useStudioStore.getState();
+      const scene = store.spec.scenes.find((s) => t >= s.startSec && t < s.endSec) || store.spec.scenes[store.spec.scenes.length - 1];
+      if (scene) setSelectedScene(scene.id);
+    };
+    const handleMouseUp = () => {
+      isDragging.current = false;
+    };
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [getTimeFromX, setCurrentTime, setSelectedScene]);
+
+  const playheadPercent = totalDuration > 0 ? (currentTimeSec / totalDuration) * 100 : 0;
+
+  const formatTime = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
 
   return (
     <div className="border-t border-studio-border bg-studio-bg px-4 py-3">
       <div className="flex items-start gap-3">
         {/* Play + time */}
         <div className="flex flex-col items-center gap-1 pt-1 min-w-[50px]">
-          <button className="w-10 h-10 rounded-full bg-studio-surface hover:bg-studio-surface-hover flex items-center justify-center transition-colors">
-            <Play className="w-5 h-5 text-studio-text ml-0.5" fill="currentColor" />
+          <button
+            onClick={handlePlayToggle}
+            className="w-10 h-10 rounded-full bg-studio-surface hover:bg-studio-surface-hover flex items-center justify-center transition-colors"
+          >
+            {isPlaying ? (
+              <Pause className="w-5 h-5 text-studio-text" fill="currentColor" />
+            ) : (
+              <Play className="w-5 h-5 text-studio-text ml-0.5" fill="currentColor" />
+            )}
           </button>
-          <span className="text-xs text-studio-text-muted font-mono">00:08</span>
+          <span className="text-xs text-studio-text-muted font-mono">{formatTime(currentTimeSec)}</span>
         </div>
 
         {/* Timeline content */}
         <div className="flex-1 min-w-0 overflow-x-auto">
-          {/* Scene thumbnails */}
-          <div className="flex gap-1 relative mb-2">
+          {/* Scene thumbnails + playhead */}
+          <div
+            ref={timelineRef}
+            className="flex gap-1 relative mb-2 cursor-pointer select-none"
+            onMouseDown={handleTimelineMouseDown}
+          >
             {/* Playhead */}
-            <div className="absolute top-0 bottom-0 left-[18%] w-0.5 bg-red-500 z-10">
+            <div
+              className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-10 pointer-events-none"
+              style={{ left: `${playheadPercent}%` }}
+            >
               <div className="w-0 h-0 border-l-[5px] border-r-[5px] border-t-[6px] border-l-transparent border-r-transparent border-t-red-500 absolute -top-0 -left-[4.5px]" />
             </div>
 
@@ -39,7 +142,10 @@ export function Timeline() {
               return (
                 <div
                   key={scene.id}
-                  onClick={() => setSelectedScene(scene.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedScene(scene.id);
+                  }}
                   className={`flex-1 h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
                     active ? 'border-studio-border-active' : 'border-transparent hover:border-studio-border'
                   }`}
@@ -56,17 +162,24 @@ export function Timeline() {
 
           {/* Track bars */}
           <div className="space-y-0.5">
-            {tracks.map((track) => (
-              <div key={track.label} className="flex items-center gap-0">
+            {TRACK_SECTION_MAP.map((track) => {
+              const enabled = tracks[track.trackKey].enabled;
+              return (
                 <div
-                  className={`h-5 flex-1 rounded-sm flex items-center px-2 ${
-                    track.enabled ? track.color : 'bg-studio-surface'
-                  }`}
+                  key={track.label}
+                  onClick={() => setSection(track.sectionId)}
+                  className="flex items-center gap-0 cursor-pointer"
                 >
-                  <span className="text-[10px] font-bold text-white truncate">{track.label}</span>
+                  <div
+                    className={`h-5 flex-1 rounded-sm flex items-center px-2 transition-colors hover:opacity-80 ${
+                      enabled ? track.color : 'bg-studio-surface'
+                    }`}
+                  >
+                    <span className="text-[10px] font-bold text-white truncate">{track.label}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>
