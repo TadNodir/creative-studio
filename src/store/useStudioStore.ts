@@ -57,6 +57,8 @@ interface StudioStore {
   setSpec: (spec: ProjectSpec) => void;
   setSection: (s: SectionId) => void;
   setSelectedScene: (id: string) => void;
+  setCurrentTime: (t: number) => void;
+  setIsPlaying: (p: boolean) => void;
   updateScene: (id: string, patch: Partial<ProjectSpec['scenes'][0]>) => void;
   reorderScene: (id: string, dir: 'up' | 'down') => void;
   updateBanner: (patch: Partial<ProjectSpec['tracks']['bottomBanner']>) => void;
@@ -70,10 +72,12 @@ const initialSpec = createMockSpec();
 
 export const useStudioStore = create<StudioStore>((set) => ({
   spec: initialSpec,
-  ui: { selectedSection: 'slideshow', selectedSceneId: initialSpec.scenes[0].id },
+  ui: { selectedSection: 'slideshow', selectedSceneId: initialSpec.scenes[0].id, currentTimeSec: 0, isPlaying: false },
   setSpec: (spec) => set({ spec }),
   setSection: (s) => set((st) => ({ ui: { ...st.ui, selectedSection: s } })),
   setSelectedScene: (id) => set((st) => ({ ui: { ...st.ui, selectedSceneId: id } })),
+  setCurrentTime: (t) => set((st) => ({ ui: { ...st.ui, currentTimeSec: t } })),
+  setIsPlaying: (p) => set((st) => ({ ui: { ...st.ui, isPlaying: p } })),
   updateScene: (id, patch) =>
     set((st) => ({
       spec: {

@@ -61,4 +61,6 @@ export interface ProjectSpec {
 export interface EditorUIState {
   selectedSection: SectionId;
   selectedSceneId: string;
+  currentTimeSec: number;
+  isPlaying: boolean;
 }
