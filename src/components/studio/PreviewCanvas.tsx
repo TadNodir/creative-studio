@@ -1,0 +1,89 @@
+import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
+import { QrCode, Globe, Phone } from 'lucide-react';
+
+export function PreviewCanvas() {
+  const scenes = useStudioStore((s) => s.spec.scenes);
+  const selectedSceneId = useStudioStore((s) => s.ui.selectedSceneId);
+  const selectedSection = useStudioStore((s) => s.ui.selectedSection);
+  const banner = useStudioStore((s) => s.spec.tracks.bottomBanner);
+  const endScreen = useStudioStore((s) => s.spec.tracks.endScreen);
+  const qr = useStudioStore((s) => s.spec.tracks.qrCode);
+
+  const sceneIdx = scenes.findIndex((s) => s.id === selectedSceneId);
+  const scene = scenes[sceneIdx] ?? scenes[0];
+  const gradient = SCENE_GRADIENTS[sceneIdx % SCENE_GRADIENTS.length];
+
+  const showEndOverlay = selectedSection === 'end';
+  const showBannerOverlay = selectedSection === 'banner' || selectedSection === 'slideshow';
+  const showQR = qr.enabled;
+
+  return (
+    <div className="flex items-center justify-center flex-1 bg-studio-bg p-4">
+      <div className="relative w-full max-w-[960px] aspect-video rounded-lg overflow-hidden shadow-2xl border border-studio-border">
+        {/* Scene image */}
+        {scene?.imageUrl ? (
+          <img src={scene.imageUrl} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full" style={{ background: gradient }} />
+        )}
+
+        {/* Play button overlay */}
+        <div className="absolute inset-0 flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full bg-black/50 flex items-center justify-center backdrop-blur-sm cursor-pointer hover:bg-black/70 transition-colors">
+            <svg className="w-6 h-6 text-studio-text ml-1" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+          </div>
+        </div>
+
+        {/* QR code overlay */}
+        {showQR && (
+          <div className="absolute top-3 right-3 w-16 h-16 bg-white rounded-lg flex items-center justify-center shadow-lg">
+            <QrCode className="w-10 h-10 text-black" />
+          </div>
+        )}
+
+        {/* Bottom banner overlay */}
+        {showBannerOverlay && banner.enabled && (
+          <div
+            className="absolute bottom-0 left-0 right-0 h-12 flex items-center px-4 gap-3"
+            style={{ backgroundColor: banner.accentColor + 'E6' }}
+          >
+            {banner.logoUrl && (
+              <img src={banner.logoUrl} className="w-7 h-7 rounded object-contain bg-white/20" />
+            )}
+            <span className="text-sm font-semibold text-white truncate">{banner.companyName}</span>
+            <span className="ml-auto flex items-center gap-1 text-xs text-white/80">
+              <Globe className="w-3 h-3" />
+              {banner.websiteUrl}
+            </span>
+          </div>
+        )}
+
+        {/* End screen overlay */}
+        {showEndOverlay && endScreen.enabled && (
+          <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+            <div className="bg-white rounded-xl p-8 text-center max-w-[320px] w-full shadow-2xl">
+              {endScreen.logoUrl && (
+                <img src={endScreen.logoUrl} className="w-14 h-14 mx-auto mb-3 rounded object-contain" />
+              )}
+              <h3 className="text-lg font-bold text-gray-900">{endScreen.companyName}</h3>
+              <p className="text-sm text-gray-500 mt-1 flex items-center justify-center gap-1">
+                <Phone className="w-3 h-3" />
+                {endScreen.phone || '[phone number here]'}
+              </p>
+              <p className="text-sm text-gray-500 mt-1 flex items-center justify-center gap-1">
+                <Globe className="w-3 h-3" />
+                {endScreen.websiteUrl}
+              </p>
+              <div className="mt-3 h-1 rounded" style={{ backgroundColor: endScreen.accentColor }} />
+            </div>
+          </div>
+        )}
+
+        {/* Progress bar */}
+        <div className="absolute bottom-0 left-0 h-1 bg-white/40 w-1/4" />
+      </div>
+    </div>
+  );
+}

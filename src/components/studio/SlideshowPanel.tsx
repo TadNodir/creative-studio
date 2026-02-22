@@ -1,0 +1,124 @@
+import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
+import { ChevronUp, ChevronDown, Pencil } from 'lucide-react';
+import { useRef } from 'react';
+
+export function SlideshowPanel() {
+  const scenes = useStudioStore((s) => s.spec.scenes);
+  const selectedSceneId = useStudioStore((s) => s.ui.selectedSceneId);
+  const { setSelectedScene, updateScene, reorderScene } = useStudioStore();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const changingId = useRef<string>('');
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && changingId.current) {
+      const url = URL.createObjectURL(file);
+      updateScene(changingId.current, { imageUrl: url });
+    }
+    e.target.value = '';
+  };
+
+  const handleDurationChange = (id: string, newDur: number) => {
+    if (newDur < 1) return;
+    const scenesCopy = [...scenes];
+    const idx = scenesCopy.findIndex((s) => s.id === id);
+    if (idx === -1) return;
+    const oldDur = scenesCopy[idx].endSec - scenesCopy[idx].startSec;
+    const diff = newDur - oldDur;
+    // adjust this scene and all subsequent
+    scenesCopy[idx] = { ...scenesCopy[idx], endSec: scenesCopy[idx].startSec + newDur };
+    for (let i = idx + 1; i < scenesCopy.length; i++) {
+      const dur = scenesCopy[i].endSec - scenesCopy[i].startSec;
+      scenesCopy[i] = { ...scenesCopy[i], startSec: scenesCopy[i].startSec + diff, endSec: scenesCopy[i].endSec + diff };
+    }
+    // Update total duration is implicit - just update each scene
+    scenesCopy.forEach((sc) => updateScene(sc.id, { startSec: sc.startSec, endSec: sc.endSec }));
+  };
+
+  return (
+    <div className="flex flex-col h-full">
+      <h2 className="text-base font-semibold text-studio-text px-4 pt-4 pb-2">Slideshow</h2>
+      <div className="border-b border-studio-border mx-4 mb-3" />
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
+      <div className="flex-1 overflow-y-auto studio-scrollbar px-4 space-y-2 pb-4">
+        {scenes.map((scene, i) => {
+          const active = scene.id === selectedSceneId;
+          const dur = scene.endSec - scene.startSec;
+          return (
+            <div
+              key={scene.id}
+              onClick={() => setSelectedScene(scene.id)}
+              className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${
+                active ? 'bg-studio-surface-active border border-studio-border-active' : 'bg-studio-surface hover:bg-studio-surface-hover border border-transparent'
+              }`}
+            >
+              {/* Thumbnail */}
+              <div className="relative w-[100px] h-[56px] rounded overflow-hidden flex-shrink-0">
+                {scene.imageUrl ? (
+                  <img src={scene.imageUrl} alt={scene.label} className="w-full h-full object-cover" />
+                ) : (
+                  <div
+                    className="w-full h-full"
+                    style={{ background: SCENE_GRADIENTS[i % SCENE_GRADIENTS.length] }}
+                  />
+                )}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    changingId.current = scene.id;
+                    fileRef.current?.click();
+                  }}
+                  className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 hover:opacity-100 transition-opacity"
+                >
+                  <Pencil className="w-3.5 h-3.5 mr-1 text-studio-text" />
+                  <span className="text-xs text-studio-text font-medium">Change</span>
+                </button>
+              </div>
+
+              {/* Info */}
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-studio-text">Image #{i + 1}</p>
+                <p className="text-xs text-studio-text-muted">
+                  from {scene.startSec} to {scene.endSec} seconds
+                </p>
+                {active && (
+                  <p className="text-xs text-studio-accent mt-0.5">Currently visible</p>
+                )}
+                <div className="flex items-center gap-1 mt-1">
+                  <label className="text-[10px] text-studio-text-dim">Duration:</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={dur}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => handleDurationChange(scene.id, parseInt(e.target.value) || 1)}
+                    className="w-12 h-5 text-xs bg-studio-surface border border-studio-border rounded px-1 text-studio-text"
+                  />
+                  <span className="text-[10px] text-studio-text-dim">s</span>
+                </div>
+              </div>
+
+              {/* Reorder */}
+              <div className="flex flex-col gap-0.5">
+                <button
+                  onClick={(e) => { e.stopPropagation(); reorderScene(scene.id, 'up'); }}
+                  disabled={i === 0}
+                  className="p-0.5 rounded hover:bg-studio-surface-hover disabled:opacity-30 text-studio-text-muted"
+                >
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); reorderScene(scene.id, 'down'); }}
+                  disabled={i === scenes.length - 1}
+                  className="p-0.5 rounded hover:bg-studio-surface-hover disabled:opacity-30 text-studio-text-muted"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,90 @@
+import { useStudioStore } from '@/store/useStudioStore';
+import { useRef } from 'react';
+import { Upload } from 'lucide-react';
+
+export function EndScreenPanel() {
+  const end = useStudioStore((s) => s.spec.tracks.endScreen);
+  const update = useStudioStore((s) => s.updateEndScreen);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) update({ logoUrl: URL.createObjectURL(file) });
+  };
+
+  return (
+    <div className="flex flex-col h-full">
+      <h2 className="text-base font-semibold text-studio-text px-4 pt-4 pb-2">End screen</h2>
+      <div className="border-b border-studio-border mx-4 mb-4" />
+      <div className="flex-1 overflow-y-auto studio-scrollbar px-4 space-y-4 pb-4">
+        <div>
+          <label className="text-sm font-medium text-studio-text block mb-2">Logo</label>
+          <div className="flex items-center gap-3">
+            {end.logoUrl ? (
+              <img src={end.logoUrl} className="w-10 h-10 rounded bg-studio-surface object-contain" />
+            ) : (
+              <div className="w-10 h-10 rounded bg-studio-surface flex items-center justify-center">
+                <Upload className="w-4 h-4 text-studio-text-muted" />
+              </div>
+            )}
+            <div className="flex-1">
+              <p className="text-xs text-studio-text-muted">You can upload your own logo.</p>
+            </div>
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleLogo} />
+            <button
+              onClick={() => fileRef.current?.click()}
+              className="px-3 py-1.5 text-xs rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text border border-studio-border transition-colors"
+            >
+              Upload logo
+            </button>
+          </div>
+        </div>
+
+        <Field label="Company name" value={end.companyName} onChange={(v) => update({ companyName: v })} />
+        <Field label="Address" value={end.address} onChange={(v) => update({ address: v })} required />
+        <Field label="Phone Number" value={end.phone} onChange={(v) => update({ phone: v })} required />
+        <Field label="Website URL" value={end.websiteUrl} onChange={(v) => update({ websiteUrl: v })} />
+
+        <div>
+          <label className="text-sm font-medium text-studio-text block mb-2">Accent color</label>
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={end.accentColor}
+              onChange={(e) => update({ accentColor: e.target.value })}
+              className="w-8 h-8 rounded cursor-pointer border-0 bg-transparent"
+            />
+            <input
+              type="text"
+              value={end.accentColor}
+              onChange={(e) => update({ accentColor: e.target.value })}
+              className="flex-1 h-9 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text"
+            />
+          </div>
+          <p className="text-xs text-studio-text-muted mt-1">This color will appear on the video end card.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, value, onChange, required }: { label: string; value: string; onChange: (v: string) => void; required?: boolean }) {
+  const missing = required && !value.trim();
+  return (
+    <div>
+      <label className="text-sm font-medium text-studio-text block mb-2">{label}</label>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full h-9 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text"
+      />
+      {missing && (
+        <p className="flex items-center gap-1 mt-1 text-xs text-studio-danger">
+          <span className="w-2 h-2 rounded-full bg-studio-danger inline-block" />
+          Information missing.
+        </p>
+      )}
+    </div>
+  );
+}
