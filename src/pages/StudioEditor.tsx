@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { IconNav } from '@/components/studio/IconNav';
+import { MobileNavDrawer } from '@/components/studio/MobileNavDrawer';
 import { SlideshowPanel } from '@/components/studio/SlideshowPanel';
 import { BottomBannerPanel } from '@/components/studio/BottomBannerPanel';
 import { EndScreenPanel } from '@/components/studio/EndScreenPanel';
@@ -10,6 +12,9 @@ import { PreviewCanvas } from '@/components/studio/PreviewCanvas';
 import { Timeline } from '@/components/studio/Timeline';
 import { TopBar } from '@/components/studio/TopBar';
 import { useStudioStore } from '@/store/useStudioStore';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { X } from 'lucide-react';
 
 const PANELS: Record<string, React.FC> = {
   slideshow: SlideshowPanel,
@@ -21,9 +26,56 @@ const PANELS: Record<string, React.FC> = {
   ai: AIInputPanel,
 };
 
+const PANEL_TITLES: Record<string, string> = {
+  slideshow: 'Slideshow',
+  banner: 'Bottom Banner',
+  end: 'End Screen',
+  qr: 'QR Code',
+  music: 'Music',
+  voice: 'Voice & Script',
+  ai: 'AI Input Settings',
+};
+
 const StudioEditor = () => {
   const selectedSection = useStudioStore((s) => s.ui.selectedSection);
   const PanelComponent = PANELS[selectedSection] || SlideshowPanel;
+  const isMobile = useIsMobile();
+  const [panelOpen, setPanelOpen] = useState(false);
+
+  if (isMobile) {
+    return (
+      <div className="dark h-[100dvh] flex flex-col bg-studio-bg overflow-hidden">
+        <TopBar />
+
+        {/* Preview takes remaining space */}
+        <div className="flex-1 min-h-0">
+          <PreviewCanvas />
+        </div>
+
+        {/* Compact timeline */}
+        <Timeline />
+
+        {/* Bottom tab nav */}
+        <MobileNavDrawer onOpenPanel={() => setPanelOpen(true)} />
+
+        {/* Panel as bottom sheet */}
+        <Sheet open={panelOpen} onOpenChange={setPanelOpen}>
+          <SheetContent side="bottom" className="h-[70dvh] rounded-t-2xl bg-studio-bg border-studio-border p-0">
+            <SheetHeader className="sr-only">
+              <SheetTitle>{PANEL_TITLES[selectedSection] || 'Settings'}</SheetTitle>
+            </SheetHeader>
+            {/* Drag handle */}
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-studio-text-dim" />
+            </div>
+            <div className="flex-1 overflow-y-auto h-[calc(70dvh-40px)]">
+              <PanelComponent />
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
+    );
+  }
 
   return (
     <div className="dark h-screen flex flex-col bg-studio-bg overflow-hidden">

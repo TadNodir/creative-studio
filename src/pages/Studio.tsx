@@ -33,14 +33,14 @@ const StudioPage = () => {
 
       <p className="text-xs font-bold tracking-[0.3em] uppercase text-studio-accent mb-4">Vibe Studio</p>
 
-      <h1 className="text-4xl md:text-6xl font-bold text-studio-text text-center leading-tight mb-2">
+      <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold text-studio-text text-center leading-tight mb-2">
         No Creative? No Problem.
       </h1>
-      <h2 className="text-4xl md:text-6xl font-bold text-studio-text-muted text-center leading-tight mb-8">
+      <h2 className="text-3xl sm:text-4xl md:text-6xl font-bold text-studio-text-muted text-center leading-tight mb-6 md:mb-8">
         We've got you covered.
       </h2>
 
-      <p className="text-sm text-studio-text-muted text-center mb-8 max-w-lg">
+      <p className="text-xs sm:text-sm text-studio-text-muted text-center mb-6 md:mb-8 max-w-lg px-2">
         Type your business name or URL, and we'll turn it into a TV ad—instantly.
       </p>
 
@@ -85,7 +85,7 @@ const StudioPage = () => {
       </button>
 
       {/* Feature badges */}
-      <div className="flex flex-wrap justify-center gap-6 text-sm text-studio-text-muted">
+      <div className="flex flex-wrap justify-center gap-3 md:gap-6 text-xs sm:text-sm text-studio-text-muted px-2">
         <span className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> Video ready in less than 30 seconds</span>
         <span className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> 100% free</span>
         <span className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> Based on your business & customizable</span>
