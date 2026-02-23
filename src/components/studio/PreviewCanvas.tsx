@@ -1,5 +1,5 @@
 import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
-import { QrCode, Globe, Phone } from 'lucide-react';
+import { QrCode, Globe, Phone, Pause } from 'lucide-react';
 
 export function PreviewCanvas() {
   const scenes = useStudioStore((s) => s.spec.scenes);
@@ -8,14 +8,31 @@ export function PreviewCanvas() {
   const banner = useStudioStore((s) => s.spec.tracks.bottomBanner);
   const endScreen = useStudioStore((s) => s.spec.tracks.endScreen);
   const qr = useStudioStore((s) => s.spec.tracks.qrCode);
+  const isPlaying = useStudioStore((s) => s.ui.isPlaying);
+  const currentTimeSec = useStudioStore((s) => s.ui.currentTimeSec);
+  const setIsPlaying = useStudioStore((s) => s.setIsPlaying);
+  const setCurrentTime = useStudioStore((s) => s.setCurrentTime);
 
   const sceneIdx = scenes.findIndex((s) => s.id === selectedSceneId);
   const scene = scenes[sceneIdx] ?? scenes[0];
   const gradient = SCENE_GRADIENTS[sceneIdx % SCENE_GRADIENTS.length];
 
+  const totalDuration = scenes.length > 0 ? scenes[scenes.length - 1].endSec : 30;
+
   const showEndOverlay = selectedSection === 'end';
   const showBannerOverlay = selectedSection === 'banner' || selectedSection === 'slideshow';
   const showQR = qr.enabled;
+
+  const handlePlayToggle = () => {
+    if (isPlaying) {
+      setIsPlaying(false);
+    } else {
+      if (currentTimeSec >= totalDuration) {
+        setCurrentTime(0);
+      }
+      setIsPlaying(true);
+    }
+  };
 
   return (
     <div className="flex items-center justify-center flex-1 bg-studio-bg p-4">
@@ -27,13 +44,20 @@ export function PreviewCanvas() {
           <div className="w-full h-full" style={{ background: gradient }} />
         )}
 
-        {/* Play button overlay */}
+        {/* Play/Pause button overlay */}
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="w-16 h-16 rounded-full bg-black/50 flex items-center justify-center backdrop-blur-sm cursor-pointer hover:bg-black/70 transition-colors">
-            <svg className="w-6 h-6 text-studio-text ml-1" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M8 5v14l11-7z" />
-            </svg>
-          </div>
+          <button
+            onClick={handlePlayToggle}
+            className="w-16 h-16 rounded-full bg-black/50 flex items-center justify-center backdrop-blur-sm cursor-pointer hover:bg-black/70 transition-colors"
+          >
+            {isPlaying ? (
+              <Pause className="w-6 h-6 text-studio-text" fill="currentColor" />
+            ) : (
+              <svg className="w-6 h-6 text-studio-text ml-1" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+            )}
+          </button>
         </div>
 
         {/* QR code overlay */}
