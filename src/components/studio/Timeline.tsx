@@ -104,21 +104,21 @@ export function Timeline() {
   };
 
   return (
-    <div className="border-t border-studio-border bg-studio-bg px-4 py-3">
-      <div className="flex items-start gap-3">
+    <div className="border-t border-studio-border bg-studio-bg px-2 md:px-4 py-2 md:py-3">
+      <div className="flex items-start gap-2 md:gap-3">
         {/* Play + time */}
-        <div className="flex flex-col items-center gap-1 pt-1 min-w-[50px]">
+        <div className="flex flex-col items-center gap-0.5 md:gap-1 pt-1 min-w-[40px] md:min-w-[50px]">
           <button
             onClick={handlePlayToggle}
-            className="w-10 h-10 rounded-full bg-studio-surface hover:bg-studio-surface-hover flex items-center justify-center transition-colors"
+            className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-studio-surface hover:bg-studio-surface-hover flex items-center justify-center transition-colors"
           >
             {isPlaying ? (
-              <Pause className="w-5 h-5 text-studio-text" fill="currentColor" />
+              <Pause className="w-4 h-4 md:w-5 md:h-5 text-studio-text" fill="currentColor" />
             ) : (
-              <Play className="w-5 h-5 text-studio-text ml-0.5" fill="currentColor" />
+              <Play className="w-4 h-4 md:w-5 md:h-5 text-studio-text ml-0.5" fill="currentColor" />
             )}
           </button>
-          <span className="text-xs text-studio-text-muted font-mono">{formatTime(currentTimeSec)}</span>
+          <span className="text-[10px] md:text-xs text-studio-text-muted font-mono">{formatTime(currentTimeSec)}</span>
         </div>
 
         {/* Timeline content */}
@@ -146,7 +146,7 @@ export function Timeline() {
                     e.stopPropagation();
                     setSelectedScene(scene.id);
                   }}
-                  className={`flex-1 h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
+                  className={`flex-1 h-10 md:h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
                     active ? 'border-studio-border-active' : 'border-transparent hover:border-studio-border'
                   }`}
                 >
@@ -171,11 +171,11 @@ export function Timeline() {
                   className="flex items-center gap-0 cursor-pointer"
                 >
                   <div
-                    className={`h-5 flex-1 rounded-sm flex items-center px-2 transition-colors hover:opacity-80 ${
+                    className={`h-4 md:h-5 flex-1 rounded-sm flex items-center px-1.5 md:px-2 transition-colors hover:opacity-80 ${
                       enabled ? track.color : 'bg-studio-surface'
                     }`}
                   >
-                    <span className="text-[10px] font-bold text-white truncate">{track.label}</span>
+                    <span className="text-[9px] md:text-[10px] font-bold text-white truncate">{track.label}</span>
                   </div>
                 </div>
               );

@@ -36,28 +36,28 @@ export function TopBar() {
   };
 
   return (
-    <div className="h-12 flex items-center justify-between px-4 border-b border-studio-border bg-studio-bg">
+    <div className="h-12 flex items-center justify-between px-2 md:px-4 border-b border-studio-border bg-studio-bg">
       <div className="flex items-center gap-2">
         <div className="w-6 h-6 rounded bg-studio-accent flex items-center justify-center">
           <span className="text-xs font-bold text-white">V</span>
         </div>
-        <span className="text-sm font-semibold text-studio-text">Studio</span>
+        <span className="text-sm font-semibold text-studio-text hidden sm:inline">Studio</span>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 md:gap-2">
         <button
           onClick={handleExport}
-          className="px-3 py-1.5 text-xs rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text border border-studio-border transition-colors flex items-center gap-1.5"
+          className="px-2 md:px-3 py-1.5 text-xs rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text border border-studio-border transition-colors flex items-center gap-1"
         >
           <Download className="w-3.5 h-3.5" />
-          Export
+          <span className="hidden sm:inline">Export</span>
         </button>
         <button
           onClick={handleSave}
           disabled={saving}
-          className="px-4 py-1.5 text-xs rounded bg-studio-cta hover:bg-studio-cta-hover text-white font-medium transition-colors disabled:opacity-50"
+          className="px-2.5 md:px-4 py-1.5 text-xs rounded bg-studio-cta hover:bg-studio-cta-hover text-white font-medium transition-colors disabled:opacity-50"
         >
-          {saving ? 'Saving...' : 'Save and continue'}
+          {saving ? 'Saving...' : <><span className="hidden sm:inline">Save and continue</span><span className="sm:hidden">Save</span></>}
         </button>
         <button
           onClick={() => navigate('/studio')}

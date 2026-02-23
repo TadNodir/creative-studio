@@ -35,7 +35,7 @@ export function PreviewCanvas() {
   };
 
   return (
-    <div className="flex items-center justify-center flex-1 bg-studio-bg p-4">
+    <div className="flex items-center justify-center flex-1 bg-studio-bg p-2 md:p-4">
       <div className="relative w-full max-w-[960px] aspect-video rounded-lg overflow-hidden shadow-2xl border border-studio-border">
         {/* Scene image */}
         {scene?.imageUrl ? (
@@ -48,7 +48,7 @@ export function PreviewCanvas() {
         <div className="absolute inset-0 flex items-center justify-center">
           <button
             onClick={handlePlayToggle}
-            className="w-16 h-16 rounded-full bg-black/50 flex items-center justify-center backdrop-blur-sm cursor-pointer hover:bg-black/70 transition-colors"
+            className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-black/50 flex items-center justify-center backdrop-blur-sm cursor-pointer hover:bg-black/70 transition-colors"
           >
             {isPlaying ? (
               <Pause className="w-6 h-6 text-studio-text" fill="currentColor" />
