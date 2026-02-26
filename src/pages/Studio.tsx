@@ -16,11 +16,14 @@ const StudioPage = () => {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
     setLoading(true);
     try {
-      const spec = inputType === 'url'
+      const result = inputType === 'url'
         ? await generateCreativeFromUrl(value)
         : await generateCreativeFromBusiness(value);
-      setSpec(spec);
-      navigate('/studio/editor?projectId=demo');
+      setSpec(result.spec);
+      navigate(`/studio/editor?projectId=${encodeURIComponent(result.projectId)}`);
+      toast.success('Creative generated!');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
     } finally {
       setLoading(false);
     }

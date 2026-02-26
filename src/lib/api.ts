@@ -1,24 +1,166 @@
 import { ProjectSpec } from '@/types/projectSpec';
-import { createMockSpec } from '@/store/useStudioStore';
 
-const delay = (ms: number) => new Promise(r => setTimeout(r, ms));
+type GenerateUrlResponse = {
+  projectId: string;
+  spec: ProjectSpec;
+};
 
-export async function generateCreativeFromUrl(url: string): Promise<ProjectSpec> {
-  await delay(1200);
-  return createMockSpec(url);
+type GenerateBusinessResponse =
+  | { projectId: string; spec: ProjectSpec; candidates?: never }
+  | { candidates: Array<{ name: string; address: string; placeId: string }>; projectId?: never; spec?: never };
+
+type ProjectResponse = {
+  projectId: string;
+  spec: ProjectSpec;
+  assets: Array<{
+    id: string;
+    projectId: string;
+    type: string;
+    source: string;
+    mimeType: string;
+    createdAt: string;
+    originalUrl: string | null;
+    url: string;
+  }>;
+  renders: Array<{
+    id: string;
+    projectId: string;
+    kind: 'preview' | 'final';
+    status: 'queued' | 'running' | 'done' | 'failed';
+    outputAssetId: string | null;
+    error?: string | null;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+};
+
+type ExportResponse = { renderJobId: string };
+export type RenderKind = 'preview' | 'final';
+export type RenderStatusResponse = { status: 'queued' | 'running' | 'done' | 'failed'; outputUrl?: string; error?: string };
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL?.trim() ||
+  'https://vibeapi-production.up.railway.app'
+).replace(/\/$/, '');
+
+const PROJECT_ID_STORAGE_KEY = 'vibe-studio:last-project-id';
+
+export function setCurrentProjectId(projectId: string) {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(PROJECT_ID_STORAGE_KEY, projectId);
 }
 
-export async function generateCreativeFromBusiness(query: string): Promise<ProjectSpec> {
-  await delay(1200);
-  return createMockSpec(query);
+export function getCurrentProjectId(): string | null {
+  if (typeof window === 'undefined') return null;
+  return window.localStorage.getItem(PROJECT_ID_STORAGE_KEY);
 }
 
-export async function saveProjectSpec(_projectId: string, _spec: ProjectSpec): Promise<{ success: boolean }> {
-  await delay(600);
+export async function generateCreativeFromUrl(url: string): Promise<{ projectId: string; spec: ProjectSpec }> {
+  const data = await apiFetch<GenerateUrlResponse>('/api/projects/generate/url', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+  });
+  setCurrentProjectId(data.projectId);
+  return data;
+}
+
+export async function generateCreativeFromBusiness(query: string): Promise<{ projectId: string; spec: ProjectSpec }> {
+  const initial = await apiFetch<GenerateBusinessResponse>('/api/projects/generate/business', {
+    method: 'POST',
+    body: JSON.stringify({ query }),
+  });
+
+  if ('projectId' in initial && initial.projectId && initial.spec) {
+    setCurrentProjectId(initial.projectId);
+    return { projectId: initial.projectId, spec: initial.spec };
+  }
+
+  const firstCandidate = initial.candidates?.[0];
+  if (!firstCandidate) {
+    throw new Error('No business candidates found');
+  }
+
+  const resolved = await apiFetch<GenerateBusinessResponse>('/api/projects/generate/business', {
+    method: 'POST',
+    body: JSON.stringify({ placeId: firstCandidate.placeId }),
+  });
+
+  if (!('projectId' in resolved) || !resolved.projectId || !resolved.spec) {
+    throw new Error('Business generation did not return a project');
+  }
+
+  setCurrentProjectId(resolved.projectId);
+  return { projectId: resolved.projectId, spec: resolved.spec };
+}
+
+export async function getProject(projectId: string): Promise<ProjectResponse> {
+  return apiFetch<ProjectResponse>(`/api/projects/${encodeURIComponent(projectId)}`);
+}
+
+export async function saveProjectSpec(projectId: string, spec: ProjectSpec): Promise<{ success: boolean }> {
+  await apiFetch<{ ok: true }>(`/api/projects/${encodeURIComponent(projectId)}/spec`, {
+    method: 'PUT',
+    body: JSON.stringify({ spec }),
+  });
   return { success: true };
 }
 
-export async function exportVideo(_projectId: string): Promise<string> {
-  await delay(800);
-  return 'https://example.com/export.mp4';
+export async function queueExport(projectId: string, kind: RenderKind = 'preview'): Promise<ExportResponse> {
+  return apiFetch<ExportResponse>(`/api/projects/${encodeURIComponent(projectId)}/export`, {
+    method: 'POST',
+    body: JSON.stringify({ kind }),
+  });
+}
+
+export async function getRenderStatus(renderJobId: string): Promise<RenderStatusResponse> {
+  return apiFetch<RenderStatusResponse>(`/api/renders/${encodeURIComponent(renderJobId)}`);
+}
+
+export async function waitForRender(renderJobId: string, timeoutMs = 180_000): Promise<string> {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    const render = await getRenderStatus(renderJobId);
+    if (render.status === 'done' && render.outputUrl) {
+      return render.outputUrl;
+    }
+    if (render.status === 'failed') {
+      throw new Error(render.error || 'Render failed');
+    }
+    await delay(2500);
+  }
+
+  throw new Error('Render timed out while waiting for completion');
+}
+
+export async function exportVideo(projectId: string, kind: RenderKind = 'preview'): Promise<string> {
+  const { renderJobId } = await queueExport(projectId, kind);
+
+  return waitForRender(renderJobId);
+}
+
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init.headers || {}),
+    },
+  });
+
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const data = await response.json() as { message?: string; error?: string };
+      message = data.message || data.error || message;
+    } catch {
+      // ignore json parse failure
+    }
+    throw new Error(message);
+  }
+
+  return response.json() as Promise<T>;
+}
+
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

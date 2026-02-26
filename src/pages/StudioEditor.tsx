@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { IconNav } from '@/components/studio/IconNav';
 import { MobileNavDrawer } from '@/components/studio/MobileNavDrawer';
 import { SlideshowPanel } from '@/components/studio/SlideshowPanel';
@@ -15,6 +16,8 @@ import { useStudioStore } from '@/store/useStudioStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { X } from 'lucide-react';
+import { getCurrentProjectId, getProject, setCurrentProjectId } from '@/lib/api';
+import { toast } from 'sonner';
 
 const PANELS: Record<string, React.FC> = {
   slideshow: SlideshowPanel,
@@ -38,9 +41,33 @@ const PANEL_TITLES: Record<string, string> = {
 
 const StudioEditor = () => {
   const selectedSection = useStudioStore((s) => s.ui.selectedSection);
+  const setSpec = useStudioStore((s) => s.setSpec);
   const PanelComponent = PANELS[selectedSection] || SlideshowPanel;
   const isMobile = useIsMobile();
   const [panelOpen, setPanelOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const currentProjectId = searchParams.get('projectId') || getCurrentProjectId();
+  const lastLoadedProjectIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!currentProjectId) return;
+    setCurrentProjectId(currentProjectId);
+    if (!searchParams.get('projectId')) {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('projectId', currentProjectId);
+        return next;
+      }, { replace: true });
+    }
+    if (lastLoadedProjectIdRef.current === currentProjectId) return;
+    lastLoadedProjectIdRef.current = currentProjectId;
+    void getProject(currentProjectId)
+      .then((project) => setSpec(project.spec))
+      .catch((error) => {
+        lastLoadedProjectIdRef.current = null;
+        toast.error(error instanceof Error ? error.message : 'Failed to load project');
+      });
+  }, [currentProjectId, searchParams, setSearchParams, setSpec]);
 
   if (isMobile) {
     return (

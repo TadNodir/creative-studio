@@ -1,39 +1,121 @@
-import { X, Download } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { X, Download, ChevronDown, ExternalLink } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useStudioStore } from '@/store/useStudioStore';
-import { saveProjectSpec, exportVideo } from '@/lib/api';
+import { getCurrentProjectId, getRenderStatus, queueExport, saveProjectSpec, type RenderKind } from '@/lib/api';
 import { toast } from 'sonner';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+
+type ExportUiState =
+  | { phase: 'idle' }
+  | { phase: 'queued' | 'running'; kind: RenderKind; renderJobId: string }
+  | { phase: 'done'; kind: RenderKind; renderJobId: string; outputUrl: string }
+  | { phase: 'failed'; kind: RenderKind; renderJobId: string; error: string };
 
 export function TopBar() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const spec = useStudioStore((s) => s.spec);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportState, setExportState] = useState<ExportUiState>({ phase: 'idle' });
+  const projectId = searchParams.get('projectId') || getCurrentProjectId();
+  const pollTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (pollTimerRef.current) {
+        window.clearTimeout(pollTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleSave = async () => {
+    if (!projectId) {
+      toast.error('No project selected yet. Generate a creative first.');
+      return;
+    }
     setSaving(true);
     try {
-      await saveProjectSpec('demo', spec);
+      await saveProjectSpec(projectId, spec);
       toast.success('Project saved successfully!');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to save project');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleExport = async () => {
-    const url = await exportVideo('demo');
-    toast.success(
-      <div className="flex items-center gap-2">
-        <span>Export ready!</span>
-        <button
-          onClick={() => { navigator.clipboard.writeText(url); toast.info('URL copied!'); }}
-          className="text-xs underline"
-        >
-          Copy URL
-        </button>
-      </div>
-    );
+  const handleExport = async (kind: RenderKind) => {
+    if (!projectId) {
+      toast.error('No project selected yet. Generate a creative first.');
+      return;
+    }
+    setExporting(true);
+    try {
+      const { renderJobId } = await queueExport(projectId, kind);
+      setExportState({ phase: 'queued', kind, renderJobId });
+      toast.success(`${kind === 'preview' ? 'Preview' : 'Final'} export queued`);
+      void pollRenderUntilComplete(renderJobId, kind);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Export failed');
+    } finally {
+      setExporting(false);
+    }
   };
+
+  const pollRenderUntilComplete = async (renderJobId: string, kind: RenderKind) => {
+    const start = Date.now();
+    const poll = async () => {
+      try {
+        const status = await getRenderStatus(renderJobId);
+        if (status.status === 'queued' || status.status === 'running') {
+          setExportState({ phase: status.status, kind, renderJobId });
+          if (Date.now() - start > 5 * 60_000) {
+            setExportState({ phase: 'failed', kind, renderJobId, error: 'Export timed out while waiting' });
+            return;
+          }
+          pollTimerRef.current = window.setTimeout(() => { void poll(); }, 2500);
+          return;
+        }
+        if (status.status === 'done' && status.outputUrl) {
+          setExportState({ phase: 'done', kind, renderJobId, outputUrl: status.outputUrl });
+          toast.success(
+            <div className="flex items-center gap-2">
+              <span>{kind === 'preview' ? 'Preview' : 'Final'} export ready!</span>
+              <button
+                onClick={() => { navigator.clipboard.writeText(status.outputUrl!); toast.info('URL copied!'); }}
+                className="text-xs underline"
+              >
+                Copy URL
+              </button>
+            </div>
+          );
+          return;
+        }
+        setExportState({ phase: 'failed', kind, renderJobId, error: status.error || 'Export failed' });
+        toast.error(status.error || 'Export failed');
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Failed to check render status';
+        setExportState({ phase: 'failed', kind, renderJobId, error: message });
+        toast.error(message);
+      }
+    };
+    await poll();
+  };
+
+  const exportStatusLabel = (() => {
+    if (exportState.phase === 'idle') return null;
+    if (exportState.phase === 'queued') return `${exportState.kind === 'preview' ? 'Preview' : 'Final'} queued`;
+    if (exportState.phase === 'running') return `${exportState.kind === 'preview' ? 'Preview' : 'Final'} rendering`;
+    if (exportState.phase === 'done') return `${exportState.kind === 'preview' ? 'Preview' : 'Final'} ready`;
+    return `${exportState.kind === 'preview' ? 'Preview' : 'Final'} failed`;
+  })();
 
   return (
     <div className="h-12 flex items-center justify-between px-2 md:px-4 border-b border-studio-border bg-studio-bg">
@@ -45,13 +127,47 @@ export function TopBar() {
       </div>
 
       <div className="flex items-center gap-1.5 md:gap-2">
-        <button
-          onClick={handleExport}
-          className="px-2 md:px-3 py-1.5 text-xs rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text border border-studio-border transition-colors flex items-center gap-1"
-        >
-          <Download className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Export</span>
-        </button>
+        {exportStatusLabel ? (
+          <div className="hidden md:flex items-center gap-1 px-2 py-1 text-[11px] rounded border border-studio-border bg-studio-surface text-studio-text-muted">
+            <span className={`inline-block w-1.5 h-1.5 rounded-full ${
+              exportState.phase === 'done'
+                ? 'bg-green-500'
+                : exportState.phase === 'failed'
+                  ? 'bg-red-500'
+                  : 'bg-amber-500 animate-pulse'
+            }`} />
+            <span>{exportStatusLabel}</span>
+            {exportState.phase === 'done' ? (
+              <button
+                onClick={() => window.open(exportState.outputUrl, '_blank', 'noopener,noreferrer')}
+                className="inline-flex items-center gap-1 underline"
+              >
+                Open <ExternalLink className="w-3 h-3" />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              disabled={exporting}
+              className="px-2 md:px-3 py-1.5 text-xs rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text border border-studio-border transition-colors flex items-center gap-1 disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{exporting ? 'Queueing...' : 'Export'}</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuItem disabled={exporting} onClick={() => handleExport('preview')}>
+              Export Preview
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={exporting} onClick={() => handleExport('final')}>
+              Export Final
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <button
           onClick={handleSave}
           disabled={saving}

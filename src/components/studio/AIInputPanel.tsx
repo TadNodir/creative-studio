@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { useStudioStore, createMockSpec } from '@/store/useStudioStore';
+import { useSearchParams } from 'react-router-dom';
+import { useStudioStore } from '@/store/useStudioStore';
 import { generateCreativeFromUrl, generateCreativeFromBusiness } from '@/lib/api';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 
 export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   const setSpec = useStudioStore((s) => s.setSpec);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [inputType, setInputType] = useState<'url' | 'business'>('url');
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
@@ -14,12 +16,19 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
     setLoading(true);
     try {
-      const spec = inputType === 'url'
+      const result = inputType === 'url'
         ? await generateCreativeFromUrl(value)
         : await generateCreativeFromBusiness(value);
-      setSpec(spec);
+      setSpec(result.spec);
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('projectId', result.projectId);
+        return next;
+      });
       toast.success('Creative generated!');
       onGenerate?.();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
     } finally {
       setLoading(false);
     }
