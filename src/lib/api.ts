@@ -8,6 +8,7 @@ type GenerateUrlResponse = {
 type GenerateBusinessResponse =
   | { projectId: string; spec: ProjectSpec; candidates?: never }
   | { candidates: Array<{ name: string; address: string; placeId: string }>; projectId?: never; spec?: never };
+export type BusinessCandidate = { name: string; address: string; placeId: string };
 
 type ProjectResponse = {
   projectId: string;
@@ -37,6 +38,8 @@ type ProjectResponse = {
 type ExportResponse = { renderJobId: string };
 export type RenderKind = 'preview' | 'final';
 export type RenderStatusResponse = { status: 'queued' | 'running' | 'done' | 'failed'; outputUrl?: string; error?: string };
+export type ProjectAsset = ProjectResponse['assets'][number];
+export type ProjectRender = ProjectResponse['renders'][number];
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL?.trim() ||
@@ -65,24 +68,31 @@ export async function generateCreativeFromUrl(url: string): Promise<{ projectId:
 }
 
 export async function generateCreativeFromBusiness(query: string): Promise<{ projectId: string; spec: ProjectSpec }> {
+  const initial = await generateBusinessCandidatesOrProject(query);
+  if ('projectId' in initial) return initial;
+  const firstCandidate = initial.candidates?.[0];
+  if (!firstCandidate) throw new Error('No business candidates found');
+  return generateCreativeFromBusinessPlaceId(firstCandidate.placeId);
+}
+
+export async function generateBusinessCandidatesOrProject(
+  query: string,
+): Promise<{ projectId: string; spec: ProjectSpec } | { candidates: BusinessCandidate[] }> {
   const initial = await apiFetch<GenerateBusinessResponse>('/api/projects/generate/business', {
     method: 'POST',
     body: JSON.stringify({ query }),
   });
-
   if ('projectId' in initial && initial.projectId && initial.spec) {
     setCurrentProjectId(initial.projectId);
     return { projectId: initial.projectId, spec: initial.spec };
   }
+  return { candidates: initial.candidates ?? [] };
+}
 
-  const firstCandidate = initial.candidates?.[0];
-  if (!firstCandidate) {
-    throw new Error('No business candidates found');
-  }
-
+export async function generateCreativeFromBusinessPlaceId(placeId: string): Promise<{ projectId: string; spec: ProjectSpec }> {
   const resolved = await apiFetch<GenerateBusinessResponse>('/api/projects/generate/business', {
     method: 'POST',
-    body: JSON.stringify({ placeId: firstCandidate.placeId }),
+    body: JSON.stringify({ placeId }),
   });
 
   if (!('projectId' in resolved) || !resolved.projectId || !resolved.spec) {
@@ -95,6 +105,32 @@ export async function generateCreativeFromBusiness(query: string): Promise<{ pro
 
 export async function getProject(projectId: string): Promise<ProjectResponse> {
   return apiFetch<ProjectResponse>(`/api/projects/${encodeURIComponent(projectId)}`);
+}
+
+export async function uploadProjectAsset(
+  projectId: string,
+  file: File,
+  type: 'logo' | 'image' | 'music',
+): Promise<{ assetId: string; url: string }> {
+  const form = new FormData();
+  form.append('type', type);
+  form.append('file', file);
+
+  const response = await fetch(`${API_BASE_URL}/api/projects/${encodeURIComponent(projectId)}/assets/upload`, {
+    method: 'POST',
+    body: form,
+  });
+  if (!response.ok) {
+    let message = `Upload failed (${response.status})`;
+    try {
+      const data = await response.json() as { message?: string; error?: string };
+      message = data.message || data.error || message;
+    } catch {
+      // ignore
+    }
+    throw new Error(message);
+  }
+  return response.json() as Promise<{ assetId: string; url: string }>;
 }
 
 export async function saveProjectSpec(projectId: string, spec: ProjectSpec): Promise<{ success: boolean }> {

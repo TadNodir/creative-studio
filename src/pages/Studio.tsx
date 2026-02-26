@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { generateCreativeFromUrl, generateCreativeFromBusiness } from '@/lib/api';
+import { BusinessCandidate, generateBusinessCandidatesOrProject, generateCreativeFromBusinessPlaceId, generateCreativeFromUrl } from '@/lib/api';
 import { useStudioStore } from '@/store/useStudioStore';
 import { toast } from 'sonner';
 import { Search, CheckCircle, Loader2 } from 'lucide-react';
@@ -11,17 +11,49 @@ const StudioPage = () => {
   const [inputType, setInputType] = useState<'url' | 'business'>('url');
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
+  const [businessCandidates, setBusinessCandidates] = useState<BusinessCandidate[]>([]);
+
+  const completeGeneratedProject = (result: { projectId: string; spec: any }) => {
+    setSpec(result.spec);
+    navigate(`/studio/editor?projectId=${encodeURIComponent(result.projectId)}`);
+    toast.success('Creative generated!');
+  };
 
   const handleGenerate = async () => {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
     setLoading(true);
     try {
-      const result = inputType === 'url'
-        ? await generateCreativeFromUrl(value)
-        : await generateCreativeFromBusiness(value);
-      setSpec(result.spec);
-      navigate(`/studio/editor?projectId=${encodeURIComponent(result.projectId)}`);
-      toast.success('Creative generated!');
+      if (inputType === 'url') {
+        const result = await generateCreativeFromUrl(value);
+        setBusinessCandidates([]);
+        completeGeneratedProject(result);
+      } else {
+        const result = await generateBusinessCandidatesOrProject(value);
+        if ('projectId' in result) {
+          setBusinessCandidates([]);
+          completeGeneratedProject(result);
+        } else {
+          setBusinessCandidates(result.candidates);
+          if (result.candidates.length === 0) {
+            toast.error('No candidates found. Try a more specific business query.');
+          } else {
+            toast.info('Select a business match below');
+          }
+        }
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSelectCandidate = async (candidate: BusinessCandidate) => {
+    setLoading(true);
+    try {
+      const result = await generateCreativeFromBusinessPlaceId(candidate.placeId);
+      setBusinessCandidates([]);
+      completeGeneratedProject(result);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
     } finally {
@@ -86,6 +118,25 @@ const StudioPage = () => {
         {loading && <Loader2 className="w-4 h-4 animate-spin" />}
         Generate a creative
       </button>
+
+      {inputType === 'business' && businessCandidates.length > 0 && (
+        <div className="w-full max-w-xl mb-8 rounded-xl border border-studio-border bg-studio-surface/70 p-3">
+          <p className="text-xs uppercase tracking-[0.2em] text-studio-text-dim mb-2">Choose business</p>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {businessCandidates.map((candidate) => (
+              <button
+                key={candidate.placeId}
+                onClick={() => handleSelectCandidate(candidate)}
+                disabled={loading}
+                className="w-full text-left rounded-lg border border-studio-border bg-studio-bg hover:bg-studio-surface-active px-3 py-2 transition-colors disabled:opacity-50"
+              >
+                <div className="text-sm font-medium text-studio-text">{candidate.name}</div>
+                <div className="text-xs text-studio-text-muted">{candidate.address}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Feature badges */}
       <div className="flex flex-wrap justify-center gap-3 md:gap-6 text-xs sm:text-sm text-studio-text-muted px-2">

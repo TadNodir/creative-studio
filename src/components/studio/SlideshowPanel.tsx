@@ -1,6 +1,9 @@
 import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
 import { ChevronUp, ChevronDown, Pencil } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { getCurrentProjectId, uploadProjectAsset } from '@/lib/api';
+import { toast } from 'sonner';
 
 export function SlideshowPanel() {
   const scenes = useStudioStore((s) => s.spec.scenes);
@@ -8,12 +11,28 @@ export function SlideshowPanel() {
   const { setSelectedScene, updateScene, reorderScene } = useStudioStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const changingId = useRef<string>('');
+  const [searchParams] = useSearchParams();
+  const projectId = searchParams.get('projectId') || getCurrentProjectId();
+  const [uploadingSceneId, setUploadingSceneId] = useState<string | null>(null);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file && changingId.current) {
-      const url = URL.createObjectURL(file);
-      updateScene(changingId.current, { imageUrl: url });
+    const sceneId = changingId.current;
+    if (file && sceneId) {
+      if (!projectId) {
+        toast.error('Generate a project first before uploading images.');
+      } else {
+        setUploadingSceneId(sceneId);
+        try {
+          const uploaded = await uploadProjectAsset(projectId, file, 'image');
+          updateScene(sceneId, { imageUrl: uploaded.url, label: file.name.replace(/\.[^.]+$/, '') || 'Uploaded image' });
+          toast.success('Scene image uploaded');
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : 'Image upload failed');
+        } finally {
+          setUploadingSceneId(null);
+        }
+      }
     }
     e.target.value = '';
   };
@@ -71,7 +90,9 @@ export function SlideshowPanel() {
                   className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 hover:opacity-100 transition-opacity"
                 >
                   <Pencil className="w-3.5 h-3.5 mr-1 text-studio-text" />
-                  <span className="text-xs text-studio-text font-medium">Change</span>
+                  <span className="text-xs text-studio-text font-medium">
+                    {uploadingSceneId === scene.id ? 'Uploading...' : 'Change'}
+                  </span>
                 </button>
               </div>
 

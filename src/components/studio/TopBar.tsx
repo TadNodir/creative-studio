@@ -1,13 +1,15 @@
 import { X, Download, ChevronDown, ExternalLink } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useStudioStore } from '@/store/useStudioStore';
-import { getCurrentProjectId, getRenderStatus, queueExport, saveProjectSpec, type RenderKind } from '@/lib/api';
+import { getCurrentProjectId, getProject, getRenderStatus, queueExport, saveProjectSpec, type ProjectRender, type RenderKind } from '@/lib/api';
 import { toast } from 'sonner';
 import { useEffect, useRef, useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
@@ -24,6 +26,7 @@ export function TopBar() {
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportState, setExportState] = useState<ExportUiState>({ phase: 'idle' });
+  const [renderHistory, setRenderHistory] = useState<ProjectRender[]>([]);
   const projectId = searchParams.get('projectId') || getCurrentProjectId();
   const pollTimerRef = useRef<number | null>(null);
 
@@ -34,6 +37,14 @@ export function TopBar() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!projectId) {
+      setRenderHistory([]);
+      return;
+    }
+    void refreshRenderHistory(projectId);
+  }, [projectId]);
 
   const handleSave = async () => {
     if (!projectId) {
@@ -60,6 +71,7 @@ export function TopBar() {
     try {
       const { renderJobId } = await queueExport(projectId, kind);
       setExportState({ phase: 'queued', kind, renderJobId });
+      await refreshRenderHistory(projectId);
       toast.success(`${kind === 'preview' ? 'Preview' : 'Final'} export queued`);
       void pollRenderUntilComplete(renderJobId, kind);
     } catch (error) {
@@ -76,6 +88,9 @@ export function TopBar() {
         const status = await getRenderStatus(renderJobId);
         if (status.status === 'queued' || status.status === 'running') {
           setExportState({ phase: status.status, kind, renderJobId });
+          if ((Date.now() - start) % 10_000 < 2600 && projectId) {
+            void refreshRenderHistory(projectId);
+          }
           if (Date.now() - start > 5 * 60_000) {
             setExportState({ phase: 'failed', kind, renderJobId, error: 'Export timed out while waiting' });
             return;
@@ -85,6 +100,9 @@ export function TopBar() {
         }
         if (status.status === 'done' && status.outputUrl) {
           setExportState({ phase: 'done', kind, renderJobId, outputUrl: status.outputUrl });
+          if (projectId) {
+            void refreshRenderHistory(projectId);
+          }
           toast.success(
             <div className="flex items-center gap-2">
               <span>{kind === 'preview' ? 'Preview' : 'Final'} export ready!</span>
@@ -99,6 +117,9 @@ export function TopBar() {
           return;
         }
         setExportState({ phase: 'failed', kind, renderJobId, error: status.error || 'Export failed' });
+        if (projectId) {
+          void refreshRenderHistory(projectId);
+        }
         toast.error(status.error || 'Export failed');
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Failed to check render status';
@@ -116,6 +137,15 @@ export function TopBar() {
     if (exportState.phase === 'done') return `${exportState.kind === 'preview' ? 'Preview' : 'Final'} ready`;
     return `${exportState.kind === 'preview' ? 'Preview' : 'Final'} failed`;
   })();
+
+  const refreshRenderHistory = async (activeProjectId: string) => {
+    try {
+      const project = await getProject(activeProjectId);
+      setRenderHistory(project.renders.slice(0, 8));
+    } catch {
+      // Keep UI usable even if history fetch fails.
+    }
+  };
 
   return (
     <div className="h-12 flex items-center justify-between px-2 md:px-4 border-b border-studio-border bg-studio-bg">
@@ -166,6 +196,42 @@ export function TopBar() {
             <DropdownMenuItem disabled={exporting} onClick={() => handleExport('final')}>
               Export Final
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs">Recent renders</DropdownMenuLabel>
+            {renderHistory.length === 0 ? (
+              <div className="px-2 py-1.5 text-xs text-studio-text-muted">No renders yet</div>
+            ) : (
+              renderHistory.map((render) => (
+                <DropdownMenuItem
+                  key={render.id}
+                  onClick={async () => {
+                    if (render.status !== 'done') return;
+                    try {
+                      const status = await getRenderStatus(render.id);
+                      if (status.outputUrl) {
+                        window.open(status.outputUrl, '_blank', 'noopener,noreferrer');
+                      }
+                    } catch (error) {
+                      toast.error(error instanceof Error ? error.message : 'Failed to open render');
+                    }
+                  }}
+                  className="flex items-center justify-between gap-2"
+                >
+                  <span className="text-xs">
+                    {render.kind === 'preview' ? 'Preview' : 'Final'}
+                  </span>
+                  <span className={`text-[10px] ${
+                    render.status === 'done'
+                      ? 'text-green-500'
+                      : render.status === 'failed'
+                        ? 'text-red-500'
+                        : 'text-amber-500'
+                  }`}>
+                    {render.status}
+                  </span>
+                </DropdownMenuItem>
+              ))
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
         <button

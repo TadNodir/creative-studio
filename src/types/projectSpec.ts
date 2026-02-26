@@ -38,12 +38,14 @@ export interface MusicTrack {
   category: string;
   trackName: string;
   volume: number;
+  assetUrl?: string;
 }
 
 export interface VoiceTrack {
   enabled: boolean;
   voiceId: string;
   scriptText: string;
+  ttsAssetUrl?: string;
 }
 
 export interface ProjectSpec {

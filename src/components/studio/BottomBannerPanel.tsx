@@ -1,15 +1,37 @@
 import { useStudioStore } from '@/store/useStudioStore';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Upload } from 'lucide-react';
+import { getCurrentProjectId, uploadProjectAsset } from '@/lib/api';
+import { toast } from 'sonner';
 
 export function BottomBannerPanel() {
   const banner = useStudioStore((s) => s.spec.tracks.bottomBanner);
   const update = useStudioStore((s) => s.updateBanner);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [searchParams] = useSearchParams();
+  const projectId = searchParams.get('projectId') || getCurrentProjectId();
+  const [uploading, setUploading] = useState(false);
 
-  const handleLogo = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) update({ logoUrl: URL.createObjectURL(file) });
+    if (file) {
+      if (!projectId) {
+        toast.error('Generate a project first before uploading a logo.');
+      } else {
+        setUploading(true);
+        try {
+          const uploaded = await uploadProjectAsset(projectId, file, 'logo');
+          update({ logoUrl: uploaded.url });
+          toast.success('Logo uploaded');
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : 'Logo upload failed');
+        } finally {
+          setUploading(false);
+        }
+      }
+    }
+    e.target.value = '';
   };
 
   return (
@@ -34,9 +56,10 @@ export function BottomBannerPanel() {
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleLogo} />
             <button
               onClick={() => fileRef.current?.click()}
+              disabled={uploading}
               className="px-3 py-1.5 text-xs rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text border border-studio-border transition-colors"
             >
-              Upload logo
+              {uploading ? 'Uploading...' : 'Upload logo'}
             </button>
           </div>
         </div>

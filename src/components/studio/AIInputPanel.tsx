@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStudioStore } from '@/store/useStudioStore';
-import { generateCreativeFromUrl, generateCreativeFromBusiness } from '@/lib/api';
+import { BusinessCandidate, generateBusinessCandidatesOrProject, generateCreativeFromBusinessPlaceId, generateCreativeFromUrl } from '@/lib/api';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 
@@ -11,22 +11,54 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   const [inputType, setInputType] = useState<'url' | 'business'>('url');
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
+  const [businessCandidates, setBusinessCandidates] = useState<BusinessCandidate[]>([]);
+
+  const applyGeneratedProject = (result: { projectId: string; spec: any }) => {
+    setSpec(result.spec);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('projectId', result.projectId);
+      return next;
+    });
+    toast.success('Creative generated!');
+    onGenerate?.();
+  };
 
   const handleGenerate = async () => {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
     setLoading(true);
     try {
-      const result = inputType === 'url'
-        ? await generateCreativeFromUrl(value)
-        : await generateCreativeFromBusiness(value);
-      setSpec(result.spec);
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('projectId', result.projectId);
-        return next;
-      });
-      toast.success('Creative generated!');
-      onGenerate?.();
+      if (inputType === 'url') {
+        const result = await generateCreativeFromUrl(value);
+        setBusinessCandidates([]);
+        applyGeneratedProject(result);
+      } else {
+        const result = await generateBusinessCandidatesOrProject(value);
+        if ('projectId' in result) {
+          setBusinessCandidates([]);
+          applyGeneratedProject(result);
+        } else {
+          setBusinessCandidates(result.candidates);
+          if (result.candidates.length === 0) {
+            toast.error('No candidates found. Try a more specific query.');
+          } else {
+            toast.info('Select a business match');
+          }
+        }
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSelectCandidate = async (candidate: BusinessCandidate) => {
+    setLoading(true);
+    try {
+      const result = await generateCreativeFromBusinessPlaceId(candidate.placeId);
+      setBusinessCandidates([]);
+      applyGeneratedProject(result);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
     } finally {
@@ -71,6 +103,25 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}
           Generate a creative
         </button>
+
+        {inputType === 'business' && businessCandidates.length > 0 && (
+          <div className="space-y-2 pt-1">
+            <p className="text-[11px] uppercase tracking-[0.15em] text-studio-text-dim">Business candidates</p>
+            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+              {businessCandidates.map((candidate) => (
+                <button
+                  key={candidate.placeId}
+                  onClick={() => handleSelectCandidate(candidate)}
+                  disabled={loading}
+                  className="w-full text-left rounded border border-studio-border bg-studio-surface hover:bg-studio-surface-hover p-2 transition-colors disabled:opacity-50"
+                >
+                  <div className="text-xs font-medium text-studio-text">{candidate.name}</div>
+                  <div className="text-[11px] text-studio-text-muted">{candidate.address}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
