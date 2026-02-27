@@ -103,7 +103,17 @@ const StudioPage = () => {
   const handleSelectCandidate = async (candidate: BusinessCandidate) => {
     setSelectedPlaceId(candidate.placeId);
     setValue(candidate.name);
-    toast.success(`Selected ${candidate.name}`);
+    setLoading(true);
+    try {
+      const result = await generateCreativeFromBusinessPlaceId(candidate.placeId);
+      setBusinessCandidates([]);
+      setSelectedPlaceId(null);
+      completeGeneratedProject(result);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -194,7 +204,7 @@ const StudioPage = () => {
       </button>
 
       {inputType === 'business' && selectedPlaceId && (
-        <p className="text-xs text-studio-text-muted mb-8">Business selected. Click "Generate a creative".</p>
+        <p className="text-xs text-studio-text-muted mb-8">Generating timeline from selected business...</p>
       )}
 
       {/* Feature badges */}

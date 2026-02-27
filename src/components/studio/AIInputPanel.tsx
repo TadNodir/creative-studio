@@ -107,7 +107,17 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   const handleSelectCandidate = async (candidate: BusinessCandidate) => {
     setSelectedPlaceId(candidate.placeId);
     setValue(candidate.name);
-    toast.success(`Selected ${candidate.name}`);
+    setLoading(true);
+    try {
+      const result = await generateCreativeFromBusinessPlaceId(candidate.placeId);
+      setBusinessCandidates([]);
+      setSelectedPlaceId(null);
+      applyGeneratedProject(result);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -178,7 +188,7 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
         </button>
 
         {inputType === 'business' && selectedPlaceId && (
-          <p className="text-[11px] text-studio-text-muted">Business selected. Click Generate.</p>
+          <p className="text-[11px] text-studio-text-muted">Generating timeline from selected business...</p>
         )}
       </div>
     </div>
