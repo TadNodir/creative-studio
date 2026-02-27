@@ -2,8 +2,11 @@ import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
 import { QrCode, Globe, Phone, Pause } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
+const SCENE_SLOT_SEC = 4;
+
 export function PreviewCanvas() {
   const scenes = useStudioStore((s) => s.spec.scenes);
+  const formatDurationSec = useStudioStore((s) => s.spec.format.durationSec);
   const selectedSceneId = useStudioStore((s) => s.ui.selectedSceneId);
   const selectedSection = useStudioStore((s) => s.ui.selectedSection);
   const banner = useStudioStore((s) => s.spec.tracks.bottomBanner);
@@ -16,14 +19,21 @@ export function PreviewCanvas() {
   const setIsPlaying = useStudioStore((s) => s.setIsPlaying);
   const setCurrentTime = useStudioStore((s) => s.setCurrentTime);
 
-  const sceneAtCurrentTime = scenes.find((s) => currentTimeSec >= s.startSec && currentTimeSec < s.endSec);
+  const totalDuration = Math.max(1, formatDurationSec || 30);
+  const scenesTimelineDuration = endScreen.enabled
+    ? Math.min(totalDuration, scenes.length * SCENE_SLOT_SEC)
+    : totalDuration;
+  const endStartSec = scenesTimelineDuration;
+  const sceneAtCurrentTime = (() => {
+    if (scenes.length === 0) return undefined;
+    const clamped = Math.max(0, Math.min(currentTimeSec, Math.max(0, endStartSec - 0.0001)));
+    const idx = Math.min(scenes.length - 1, Math.floor(clamped / SCENE_SLOT_SEC));
+    return scenes[idx];
+  })();
   const selectedScene = scenes.find((s) => s.id === selectedSceneId);
   const scene = (isPlaying ? sceneAtCurrentTime : selectedScene) ?? sceneAtCurrentTime ?? selectedScene ?? scenes[0];
   const sceneIdx = scenes.findIndex((s) => s.id === scene?.id);
   const gradient = SCENE_GRADIENTS[sceneIdx % SCENE_GRADIENTS.length];
-
-  const totalDuration = scenes.length > 0 ? scenes[scenes.length - 1].endSec : 30;
-  const endStartSec = Math.max(0, totalDuration - 5);
   const isEndWindow = currentTimeSec >= endStartSec;
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);

@@ -3,6 +3,8 @@ import { Play, Pause } from 'lucide-react';
 import { useEffect, useRef, useCallback } from 'react';
 import { SectionId } from '@/types/projectSpec';
 
+const SCENE_SLOT_SEC = 4;
+
 const TRACK_SECTION_MAP: { label: string; trackKey: 'bottomBanner' | 'qrCode' | 'music' | 'voice'; color: string; sectionId: SectionId }[] = [
   { label: 'BOTTOM BANNER', trackKey: 'bottomBanner', color: 'bg-track-banner', sectionId: 'banner' },
   { label: 'QR CODE', trackKey: 'qrCode', color: 'bg-track-qr', sectionId: 'qr' },
@@ -12,6 +14,7 @@ const TRACK_SECTION_MAP: { label: string; trackKey: 'bottomBanner' | 'qrCode' | 
 
 export function Timeline() {
   const scenes = useStudioStore((s) => s.spec.scenes);
+  const formatDurationSec = useStudioStore((s) => s.spec.format.durationSec);
   const endScreen = useStudioStore((s) => s.spec.tracks.endScreen);
   const selectedSceneId = useStudioStore((s) => s.ui.selectedSceneId);
   const selectedSection = useStudioStore((s) => s.ui.selectedSection);
@@ -23,9 +26,20 @@ export function Timeline() {
   const setIsPlaying = useStudioStore((s) => s.setIsPlaying);
   const tracks = useStudioStore((s) => s.spec.tracks);
 
-  const totalDuration = scenes.length > 0 ? scenes[scenes.length - 1].endSec : 30;
+  const totalDuration = Math.max(1, formatDurationSec || 30);
   const timelineRef = useRef<HTMLDivElement>(null);
   const isDragging = useRef(false);
+  const scenesTimelineDuration = tracks.endScreen.enabled
+    ? Math.min(totalDuration, scenes.length * SCENE_SLOT_SEC)
+    : totalDuration;
+  const endStartSec = scenesTimelineDuration;
+
+  const sceneByTime = useCallback((time: number) => {
+    if (scenes.length === 0) return undefined;
+    const clamped = Math.max(0, Math.min(time, Math.max(0, endStartSec - 0.0001)));
+    const idx = Math.min(scenes.length - 1, Math.floor(clamped / SCENE_SLOT_SEC));
+    return scenes[idx];
+  }, [endStartSec, scenes]);
 
   // Playback logic
   useEffect(() => {
@@ -33,14 +47,19 @@ export function Timeline() {
     const interval = setInterval(() => {
       const store = useStudioStore.getState();
       const next = store.ui.currentTimeSec + 0.1;
-      const total = store.spec.scenes.length > 0 ? store.spec.scenes[store.spec.scenes.length - 1].endSec : 30;
+      const total = Math.max(1, store.spec.format.durationSec || 30);
       if (next >= total) {
         store.setCurrentTime(0);
         store.setIsPlaying(false);
       } else {
         store.setCurrentTime(next);
         // Update selected scene based on time
-        const scene = store.spec.scenes.find((s) => next >= s.startSec && next < s.endSec);
+        const endStart = store.spec.tracks.endScreen.enabled
+          ? Math.min(total, store.spec.scenes.length * SCENE_SLOT_SEC)
+          : total;
+        const clamped = Math.max(0, Math.min(next, Math.max(0, endStart - 0.0001)));
+        const idx = Math.min(store.spec.scenes.length - 1, Math.floor(clamped / SCENE_SLOT_SEC));
+        const scene = store.spec.scenes[idx];
         if (scene && scene.id !== store.ui.selectedSceneId) {
           store.setSelectedScene(scene.id);
         }
@@ -73,7 +92,7 @@ export function Timeline() {
     const t = getTimeFromX(e.clientX);
     setCurrentTime(t);
     setIsPlaying(false);
-    const scene = scenes.find((s) => t >= s.startSec && t < s.endSec) || scenes[scenes.length - 1];
+    const scene = sceneByTime(t) || scenes[scenes.length - 1];
     if (scene) setSelectedScene(scene.id);
   };
 
@@ -83,7 +102,13 @@ export function Timeline() {
       const t = getTimeFromX(e.clientX);
       setCurrentTime(t);
       const store = useStudioStore.getState();
-      const scene = store.spec.scenes.find((s) => t >= s.startSec && t < s.endSec) || store.spec.scenes[store.spec.scenes.length - 1];
+      const total = Math.max(1, store.spec.format.durationSec || 30);
+      const endStart = store.spec.tracks.endScreen.enabled
+        ? Math.min(total, store.spec.scenes.length * SCENE_SLOT_SEC)
+        : total;
+      const clamped = Math.max(0, Math.min(t, Math.max(0, endStart - 0.0001)));
+      const idx = Math.min(store.spec.scenes.length - 1, Math.floor(clamped / SCENE_SLOT_SEC));
+      const scene = store.spec.scenes[idx] || store.spec.scenes[store.spec.scenes.length - 1];
       if (scene) setSelectedScene(scene.id);
     };
     const handleMouseUp = () => {
@@ -98,14 +123,12 @@ export function Timeline() {
   }, [getTimeFromX, setCurrentTime, setSelectedScene]);
 
   const playheadPercent = totalDuration > 0 ? (currentTimeSec / totalDuration) * 100 : 0;
-  const endStartSec = Math.max(0, totalDuration - 5);
   const isEndWindow = tracks.endScreen.enabled && currentTimeSec >= endStartSec;
-  const scenesTimelineDuration = tracks.endScreen.enabled ? endStartSec : totalDuration;
   const sceneThumbWidthPercent = scenes.length > 0
     ? ((scenesTimelineDuration / totalDuration) * 100) / scenes.length
     : 0;
   const endThumbWidthPercent = tracks.endScreen.enabled ? ((totalDuration - scenesTimelineDuration) / totalDuration) * 100 : 0;
-  const activeSceneAtTime = scenes.find((s) => currentTimeSec >= s.startSec && currentTimeSec < s.endSec);
+  const activeSceneAtTime = sceneByTime(currentTimeSec);
 
   const formatTime = (sec: number) => {
     const m = Math.floor(sec / 60);
