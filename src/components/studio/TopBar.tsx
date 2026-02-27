@@ -1,4 +1,4 @@
-import { X, Download, ChevronDown, ExternalLink } from 'lucide-react';
+import { X, Download, ChevronDown, ExternalLink, Info } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useStudioStore } from '@/store/useStudioStore';
 import { getCurrentProjectId, getProject, getRenderDownloadUrl, getRenderStatus, queueExport, saveProjectSpec, type ProjectRender, type RenderKind } from '@/lib/api';
@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 type ExportUiState =
   | { phase: 'idle' }
@@ -200,19 +201,25 @@ export function TopBar() {
           <DropdownMenuTrigger asChild>
             <button
               disabled={exporting}
-              className="px-2 md:px-3 py-1.5 text-xs rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text border border-studio-border transition-colors flex items-center gap-1 disabled:opacity-50"
+              className="px-2.5 md:px-4 py-1.5 text-xs rounded bg-studio-cta hover:bg-studio-cta-hover text-white font-medium border border-studio-cta transition-colors flex items-center gap-1.5 disabled:opacity-50"
             >
               <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{exporting ? 'Queueing...' : 'Export'}</span>
+              <span className="hidden sm:inline">{exporting ? 'Queueing export...' : 'Export Video'}</span>
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
+            <DropdownMenuLabel className="text-[10px] leading-4 text-studio-text-muted font-normal">
+              Preview = quick check
+              <br />
+              Final = production quality
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
             <DropdownMenuItem disabled={exporting} onClick={() => handleExport('preview')}>
-              Export Preview
+              Export Preview (Fast)
             </DropdownMenuItem>
             <DropdownMenuItem disabled={exporting} onClick={() => handleExport('final')}>
-              Export Final
+              Export Final (HD)
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs">Recent renders</DropdownMenuLabel>
@@ -252,10 +259,30 @@ export function TopBar() {
         <button
           onClick={handleSave}
           disabled={saving}
-          className="px-2.5 md:px-4 py-1.5 text-xs rounded bg-studio-cta hover:bg-studio-cta-hover text-white font-medium transition-colors disabled:opacity-50"
+          className="px-2.5 md:px-4 py-1.5 text-xs rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text font-medium border border-studio-border transition-colors disabled:opacity-50"
         >
-          {saving ? 'Saving...' : 'Save'}
+          {saving ? 'Saving...' : 'Save Project'}
         </button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              aria-label="Action info"
+              className="p-1.5 rounded border border-studio-border bg-studio-surface hover:bg-studio-surface-hover text-studio-text-muted transition-colors"
+            >
+              <Info className="w-4 h-4" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" align="end" className="max-w-xs text-xs leading-5">
+            <div>
+              Save Project stores your latest timeline edits.
+              <br />
+              Export Preview (Fast) renders quickly for review.
+              <br />
+              Export Final (HD) renders the high-quality delivery file.
+            </div>
+          </TooltipContent>
+        </Tooltip>
         <button
           onClick={() => navigate('/studio')}
           className="p-1.5 rounded hover:bg-studio-surface-hover text-studio-text-muted transition-colors"
