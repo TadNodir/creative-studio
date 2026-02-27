@@ -103,6 +103,14 @@ export async function generateCreativeFromBusinessPlaceId(placeId: string): Prom
   return { projectId: resolved.projectId, spec: resolved.spec };
 }
 
+export async function suggestBusinessCandidates(query: string): Promise<BusinessCandidate[]> {
+  if (!query.trim()) return [];
+  const data = await apiFetch<{ candidates: BusinessCandidate[] }>(
+    `/api/places/suggest?query=${encodeURIComponent(query.trim())}`,
+  );
+  return data.candidates ?? [];
+}
+
 export async function getProject(projectId: string): Promise<ProjectResponse> {
   return apiFetch<ProjectResponse>(`/api/projects/${encodeURIComponent(projectId)}`);
 }

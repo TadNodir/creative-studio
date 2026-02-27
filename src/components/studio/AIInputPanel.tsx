@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStudioStore } from '@/store/useStudioStore';
-import { BusinessCandidate, generateBusinessCandidatesOrProject, generateCreativeFromBusinessPlaceId, generateCreativeFromUrl } from '@/lib/api';
+import { BusinessCandidate, generateBusinessCandidatesOrProject, generateCreativeFromBusinessPlaceId, generateCreativeFromUrl, suggestBusinessCandidates } from '@/lib/api';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
+import { ProjectSpec } from '@/types/projectSpec';
 
 export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   const setSpec = useStudioStore((s) => s.setSpec);
@@ -12,8 +13,10 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
   const [businessCandidates, setBusinessCandidates] = useState<BusinessCandidate[]>([]);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
 
-  const applyGeneratedProject = (result: { projectId: string; spec: any }) => {
+  const applyGeneratedProject = (result: { projectId: string; spec: ProjectSpec }) => {
     setSpec(result.spec);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -24,6 +27,45 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
     onGenerate?.();
   };
 
+  useEffect(() => {
+    if (inputType !== 'business') {
+      setBusinessCandidates([]);
+      setSelectedPlaceId(null);
+      setSuggesting(false);
+      return;
+    }
+    const query = value.trim();
+    if (query.length < 2) {
+      setBusinessCandidates([]);
+      setSelectedPlaceId(null);
+      setSuggesting(false);
+      return;
+    }
+    let cancelled = false;
+    const timeout = window.setTimeout(async () => {
+      try {
+        setSuggesting(true);
+        const candidates = await suggestBusinessCandidates(query);
+        if (!cancelled) {
+          setBusinessCandidates(candidates);
+        }
+      } catch {
+        if (!cancelled) {
+          setBusinessCandidates([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setSuggesting(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [inputType, value]);
+
   const handleGenerate = async () => {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
     setLoading(true);
@@ -31,18 +73,27 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
       if (inputType === 'url') {
         const result = await generateCreativeFromUrl(value);
         setBusinessCandidates([]);
+        setSelectedPlaceId(null);
         applyGeneratedProject(result);
       } else {
-        const result = await generateBusinessCandidatesOrProject(value);
-        if ('projectId' in result) {
+        if (selectedPlaceId) {
+          const resolved = await generateCreativeFromBusinessPlaceId(selectedPlaceId);
           setBusinessCandidates([]);
-          applyGeneratedProject(result);
+          setSelectedPlaceId(null);
+          applyGeneratedProject(resolved);
         } else {
-          setBusinessCandidates(result.candidates);
-          if (result.candidates.length === 0) {
-            toast.error('No candidates found. Try a more specific query.');
+          const result = await generateBusinessCandidatesOrProject(value);
+          if ('projectId' in result) {
+            setBusinessCandidates([]);
+            setSelectedPlaceId(null);
+            applyGeneratedProject(result);
           } else {
-            toast.info('Select a business match');
+            setBusinessCandidates(result.candidates);
+            if (result.candidates.length === 0) {
+              toast.error('No candidates found. Try a more specific query.');
+            } else {
+              toast.info('Select a business match');
+            }
           }
         }
       }
@@ -54,16 +105,9 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   };
 
   const handleSelectCandidate = async (candidate: BusinessCandidate) => {
-    setLoading(true);
-    try {
-      const result = await generateCreativeFromBusinessPlaceId(candidate.placeId);
-      setBusinessCandidates([]);
-      applyGeneratedProject(result);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
-    } finally {
-      setLoading(false);
-    }
+    setSelectedPlaceId(candidate.placeId);
+    setValue(candidate.name);
+    toast.success(`Selected ${candidate.name}`);
   };
 
   return (
@@ -91,7 +135,10 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
           type="text"
           placeholder={inputType === 'url' ? 'Enter your URL...' : 'Enter business name...'}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setSelectedPlaceId(null);
+          }}
           className="w-full h-10 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text placeholder:text-studio-text-dim"
         />
 
@@ -113,7 +160,11 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
                   key={candidate.placeId}
                   onClick={() => handleSelectCandidate(candidate)}
                   disabled={loading}
-                  className="w-full text-left rounded border border-studio-border bg-studio-surface hover:bg-studio-surface-hover p-2 transition-colors disabled:opacity-50"
+                  className={`w-full text-left rounded border p-2 transition-colors disabled:opacity-50 ${
+                    selectedPlaceId === candidate.placeId
+                      ? 'border-studio-accent bg-studio-surface-active'
+                      : 'border-studio-border bg-studio-surface hover:bg-studio-surface-hover'
+                  }`}
                 >
                   <div className="text-xs font-medium text-studio-text">{candidate.name}</div>
                   <div className="text-[11px] text-studio-text-muted">{candidate.address}</div>
@@ -121,6 +172,9 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
               ))}
             </div>
           </div>
+        )}
+        {inputType === 'business' && suggesting && (
+          <p className="text-[11px] text-studio-text-muted">Searching businesses...</p>
         )}
       </div>
     </div>

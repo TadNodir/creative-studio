@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BusinessCandidate, generateBusinessCandidatesOrProject, generateCreativeFromBusinessPlaceId, generateCreativeFromUrl } from '@/lib/api';
+import { BusinessCandidate, generateBusinessCandidatesOrProject, generateCreativeFromBusinessPlaceId, generateCreativeFromUrl, suggestBusinessCandidates } from '@/lib/api';
 import { useStudioStore } from '@/store/useStudioStore';
+import { ProjectSpec } from '@/types/projectSpec';
 import { toast } from 'sonner';
 import { Search, CheckCircle, Loader2 } from 'lucide-react';
 
@@ -12,12 +13,54 @@ const StudioPage = () => {
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
   const [businessCandidates, setBusinessCandidates] = useState<BusinessCandidate[]>([]);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
 
-  const completeGeneratedProject = (result: { projectId: string; spec: any }) => {
+  const completeGeneratedProject = (result: { projectId: string; spec: ProjectSpec }) => {
     setSpec(result.spec);
     navigate(`/studio/editor?projectId=${encodeURIComponent(result.projectId)}`);
     toast.success('Creative generated!');
   };
+
+  useEffect(() => {
+    if (inputType !== 'business') {
+      setBusinessCandidates([]);
+      setSelectedPlaceId(null);
+      setSuggesting(false);
+      return;
+    }
+    const query = value.trim();
+    if (query.length < 2) {
+      setBusinessCandidates([]);
+      setSelectedPlaceId(null);
+      setSuggesting(false);
+      return;
+    }
+
+    let cancelled = false;
+    const timeout = window.setTimeout(async () => {
+      try {
+        setSuggesting(true);
+        const candidates = await suggestBusinessCandidates(query);
+        if (!cancelled) {
+          setBusinessCandidates(candidates);
+        }
+      } catch {
+        if (!cancelled) {
+          setBusinessCandidates([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setSuggesting(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [inputType, value]);
 
   const handleGenerate = async () => {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
@@ -26,18 +69,27 @@ const StudioPage = () => {
       if (inputType === 'url') {
         const result = await generateCreativeFromUrl(value);
         setBusinessCandidates([]);
+        setSelectedPlaceId(null);
         completeGeneratedProject(result);
       } else {
-        const result = await generateBusinessCandidatesOrProject(value);
-        if ('projectId' in result) {
+        if (selectedPlaceId) {
+          const resolved = await generateCreativeFromBusinessPlaceId(selectedPlaceId);
           setBusinessCandidates([]);
-          completeGeneratedProject(result);
+          setSelectedPlaceId(null);
+          completeGeneratedProject(resolved);
         } else {
-          setBusinessCandidates(result.candidates);
-          if (result.candidates.length === 0) {
-            toast.error('No candidates found. Try a more specific business query.');
+          const result = await generateBusinessCandidatesOrProject(value);
+          if ('projectId' in result) {
+            setBusinessCandidates([]);
+            setSelectedPlaceId(null);
+            completeGeneratedProject(result);
           } else {
-            toast.info('Select a business match below');
+            setBusinessCandidates(result.candidates);
+            if (result.candidates.length === 0) {
+              toast.error('No candidates found. Try a more specific business query.');
+            } else {
+              toast.info('Select a business match below');
+            }
           }
         }
       }
@@ -49,16 +101,9 @@ const StudioPage = () => {
   };
 
   const handleSelectCandidate = async (candidate: BusinessCandidate) => {
-    setLoading(true);
-    try {
-      const result = await generateCreativeFromBusinessPlaceId(candidate.placeId);
-      setBusinessCandidates([]);
-      completeGeneratedProject(result);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
-    } finally {
-      setLoading(false);
-    }
+    setSelectedPlaceId(candidate.placeId);
+    setValue(candidate.name);
+    toast.success(`Selected ${candidate.name}`);
   };
 
   return (
@@ -102,7 +147,10 @@ const StudioPage = () => {
         <input
           type="text"
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setSelectedPlaceId(null);
+          }}
           onKeyDown={(e) => e.key === 'Enter' && handleGenerate()}
           placeholder={inputType === 'url' ? 'Enter your url or your business name (Google Maps)' : 'Enter your business name...'}
           className="w-full h-12 pl-10 pr-4 rounded-lg bg-white text-gray-900 text-sm placeholder:text-gray-400 shadow-lg border-0 focus:outline-none focus:ring-2 focus:ring-studio-accent"
@@ -128,7 +176,11 @@ const StudioPage = () => {
                 key={candidate.placeId}
                 onClick={() => handleSelectCandidate(candidate)}
                 disabled={loading}
-                className="w-full text-left rounded-lg border border-studio-border bg-studio-bg hover:bg-studio-surface-active px-3 py-2 transition-colors disabled:opacity-50"
+                className={`w-full text-left rounded-lg border px-3 py-2 transition-colors disabled:opacity-50 ${
+                  selectedPlaceId === candidate.placeId
+                    ? 'border-studio-accent bg-studio-surface-active'
+                    : 'border-studio-border bg-studio-bg hover:bg-studio-surface-active'
+                }`}
               >
                 <div className="text-sm font-medium text-studio-text">{candidate.name}</div>
                 <div className="text-xs text-studio-text-muted">{candidate.address}</div>
@@ -136,6 +188,9 @@ const StudioPage = () => {
             ))}
           </div>
         </div>
+      )}
+      {inputType === 'business' && suggesting && (
+        <p className="text-xs text-studio-text-muted mb-8">Searching businesses...</p>
       )}
 
       {/* Feature badges */}
