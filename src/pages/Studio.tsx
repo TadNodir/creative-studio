@@ -156,6 +156,32 @@ const StudioPage = () => {
           className="w-full h-12 pl-10 pr-4 rounded-lg bg-white text-gray-900 text-sm placeholder:text-gray-400 shadow-lg border-0 focus:outline-none focus:ring-2 focus:ring-studio-accent"
         />
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-0.5 bg-studio-accent rounded-full" />
+
+        {inputType === 'business' && (suggesting || businessCandidates.length > 0) && (
+          <div className="absolute top-[calc(100%+8px)] left-0 right-0 z-20 rounded-xl border border-studio-border bg-studio-bg shadow-xl max-h-64 overflow-y-auto">
+            <div className="px-3 py-2 text-[11px] uppercase tracking-[0.15em] text-studio-text-dim border-b border-studio-border">
+              {suggesting ? 'Searching places...' : `${businessCandidates.length} suggestion${businessCandidates.length === 1 ? '' : 's'}`}
+            </div>
+            {businessCandidates.map((candidate, idx) => (
+              <button
+                key={`${candidate.placeId || 'candidate'}-${idx}`}
+                onClick={() => handleSelectCandidate(candidate)}
+                disabled={loading}
+                className={`w-full text-left px-3 py-2 transition-colors disabled:opacity-50 ${
+                  selectedPlaceId === candidate.placeId
+                    ? 'bg-studio-surface-active border-l-2 border-studio-accent'
+                    : 'hover:bg-studio-surface'
+                }`}
+              >
+                <div className="text-sm font-medium text-studio-text">{candidate.name || 'Unknown place'}</div>
+                <div className="text-xs text-studio-text-muted">{candidate.address || 'No address'}</div>
+              </button>
+            ))}
+            {!suggesting && businessCandidates.length === 0 && (
+              <div className="px-3 py-3 text-xs text-studio-text-muted">No matches yet. Keep typing.</div>
+            )}
+          </div>
+        )}
       </div>
 
       <button
@@ -167,30 +193,8 @@ const StudioPage = () => {
         Generate a creative
       </button>
 
-      {inputType === 'business' && businessCandidates.length > 0 && (
-        <div className="w-full max-w-xl mb-8 rounded-xl border border-studio-border bg-studio-surface/70 p-3">
-          <p className="text-xs uppercase tracking-[0.2em] text-studio-text-dim mb-2">Choose business</p>
-          <div className="space-y-2 max-h-64 overflow-y-auto">
-            {businessCandidates.map((candidate) => (
-              <button
-                key={candidate.placeId}
-                onClick={() => handleSelectCandidate(candidate)}
-                disabled={loading}
-                className={`w-full text-left rounded-lg border px-3 py-2 transition-colors disabled:opacity-50 ${
-                  selectedPlaceId === candidate.placeId
-                    ? 'border-studio-accent bg-studio-surface-active'
-                    : 'border-studio-border bg-studio-bg hover:bg-studio-surface-active'
-                }`}
-              >
-                <div className="text-sm font-medium text-studio-text">{candidate.name}</div>
-                <div className="text-xs text-studio-text-muted">{candidate.address}</div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {inputType === 'business' && suggesting && (
-        <p className="text-xs text-studio-text-muted mb-8">Searching businesses...</p>
+      {inputType === 'business' && selectedPlaceId && (
+        <p className="text-xs text-studio-text-muted mb-8">Business selected. Click "Generate a creative".</p>
       )}
 
       {/* Feature badges */}

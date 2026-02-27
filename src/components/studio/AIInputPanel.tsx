@@ -142,6 +142,32 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
           className="w-full h-10 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text placeholder:text-studio-text-dim"
         />
 
+        {inputType === 'business' && (suggesting || businessCandidates.length > 0) && (
+          <div className="rounded border border-studio-border bg-studio-bg max-h-48 overflow-y-auto">
+            <div className="px-2 py-1.5 text-[10px] uppercase tracking-[0.15em] text-studio-text-dim border-b border-studio-border">
+              {suggesting ? 'Searching places...' : `${businessCandidates.length} suggestion${businessCandidates.length === 1 ? '' : 's'}`}
+            </div>
+            {businessCandidates.map((candidate, idx) => (
+              <button
+                key={`${candidate.placeId || 'candidate'}-${idx}`}
+                onClick={() => handleSelectCandidate(candidate)}
+                disabled={loading}
+                className={`w-full text-left p-2 transition-colors disabled:opacity-50 ${
+                  selectedPlaceId === candidate.placeId
+                    ? 'bg-studio-surface-active border-l-2 border-studio-accent'
+                    : 'hover:bg-studio-surface'
+                }`}
+              >
+                <div className="text-xs font-medium text-studio-text">{candidate.name || 'Unknown place'}</div>
+                <div className="text-[11px] text-studio-text-muted">{candidate.address || 'No address'}</div>
+              </button>
+            ))}
+            {!suggesting && businessCandidates.length === 0 && (
+              <div className="px-2 py-2 text-[11px] text-studio-text-muted">No matches yet. Keep typing.</div>
+            )}
+          </div>
+        )}
+
         <button
           onClick={handleGenerate}
           disabled={loading}
@@ -151,30 +177,8 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
           Generate a creative
         </button>
 
-        {inputType === 'business' && businessCandidates.length > 0 && (
-          <div className="space-y-2 pt-1">
-            <p className="text-[11px] uppercase tracking-[0.15em] text-studio-text-dim">Business candidates</p>
-            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-              {businessCandidates.map((candidate) => (
-                <button
-                  key={candidate.placeId}
-                  onClick={() => handleSelectCandidate(candidate)}
-                  disabled={loading}
-                  className={`w-full text-left rounded border p-2 transition-colors disabled:opacity-50 ${
-                    selectedPlaceId === candidate.placeId
-                      ? 'border-studio-accent bg-studio-surface-active'
-                      : 'border-studio-border bg-studio-surface hover:bg-studio-surface-hover'
-                  }`}
-                >
-                  <div className="text-xs font-medium text-studio-text">{candidate.name}</div>
-                  <div className="text-[11px] text-studio-text-muted">{candidate.address}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {inputType === 'business' && suggesting && (
-          <p className="text-[11px] text-studio-text-muted">Searching businesses...</p>
+        {inputType === 'business' && selectedPlaceId && (
+          <p className="text-[11px] text-studio-text-muted">Business selected. Click Generate.</p>
         )}
       </div>
     </div>
