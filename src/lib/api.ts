@@ -167,6 +167,10 @@ export async function getRenderStatus(renderJobId: string): Promise<RenderStatus
   return apiFetch<RenderStatusResponse>(`/api/renders/${encodeURIComponent(renderJobId)}`);
 }
 
+export function getRenderDownloadUrl(renderJobId: string): string {
+  return `${API_BASE_URL}/api/renders/${encodeURIComponent(renderJobId)}/download`;
+}
+
 export async function regenerateProjectVoiceover(
   projectId: string,
   input: { scriptText?: string; voiceId?: string; generateScript?: boolean },

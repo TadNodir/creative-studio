@@ -1,7 +1,7 @@
 import { X, Download, ChevronDown, ExternalLink } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useStudioStore } from '@/store/useStudioStore';
-import { getCurrentProjectId, getProject, getRenderStatus, queueExport, saveProjectSpec, type ProjectRender, type RenderKind } from '@/lib/api';
+import { getCurrentProjectId, getProject, getRenderDownloadUrl, getRenderStatus, queueExport, saveProjectSpec, type ProjectRender, type RenderKind } from '@/lib/api';
 import { toast } from 'sonner';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -147,6 +147,16 @@ export function TopBar() {
     }
   };
 
+  const downloadRender = (renderJobId: string) => {
+    const url = getRenderDownloadUrl(renderJobId);
+    const link = document.createElement('a');
+    link.href = url;
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="h-12 flex items-center justify-between px-2 md:px-4 border-b border-studio-border bg-studio-bg">
       <div className="flex items-center gap-2">
@@ -168,12 +178,20 @@ export function TopBar() {
             }`} />
             <span>{exportStatusLabel}</span>
             {exportState.phase === 'done' ? (
-              <button
-                onClick={() => window.open(exportState.outputUrl, '_blank', 'noopener,noreferrer')}
-                className="inline-flex items-center gap-1 underline"
-              >
-                Open <ExternalLink className="w-3 h-3" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => downloadRender(exportState.renderJobId)}
+                  className="inline-flex items-center gap-1 underline"
+                >
+                  Download
+                </button>
+                <button
+                  onClick={() => window.open(exportState.outputUrl, '_blank', 'noopener,noreferrer')}
+                  className="inline-flex items-center gap-1 underline"
+                >
+                  Open <ExternalLink className="w-3 h-3" />
+                </button>
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -207,12 +225,9 @@ export function TopBar() {
                   onClick={async () => {
                     if (render.status !== 'done') return;
                     try {
-                      const status = await getRenderStatus(render.id);
-                      if (status.outputUrl) {
-                        window.open(status.outputUrl, '_blank', 'noopener,noreferrer');
-                      }
+                      downloadRender(render.id);
                     } catch (error) {
-                      toast.error(error instanceof Error ? error.message : 'Failed to open render');
+                      toast.error(error instanceof Error ? error.message : 'Failed to download render');
                     }
                   }}
                   className="flex items-center justify-between gap-2"
@@ -239,7 +254,7 @@ export function TopBar() {
           disabled={saving}
           className="px-2.5 md:px-4 py-1.5 text-xs rounded bg-studio-cta hover:bg-studio-cta-hover text-white font-medium transition-colors disabled:opacity-50"
         >
-          {saving ? 'Saving...' : <><span className="hidden sm:inline">Save and continue</span><span className="sm:hidden">Save</span></>}
+          {saving ? 'Saving...' : 'Save'}
         </button>
         <button
           onClick={() => navigate('/studio')}
