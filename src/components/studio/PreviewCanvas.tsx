@@ -1,5 +1,6 @@
 import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
 import { QrCode, Globe, Phone, Pause } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 export function PreviewCanvas() {
   const scenes = useStudioStore((s) => s.spec.scenes);
@@ -8,6 +9,8 @@ export function PreviewCanvas() {
   const banner = useStudioStore((s) => s.spec.tracks.bottomBanner);
   const endScreen = useStudioStore((s) => s.spec.tracks.endScreen);
   const qr = useStudioStore((s) => s.spec.tracks.qrCode);
+  const music = useStudioStore((s) => s.spec.tracks.music);
+  const voice = useStudioStore((s) => s.spec.tracks.voice);
   const isPlaying = useStudioStore((s) => s.ui.isPlaying);
   const currentTimeSec = useStudioStore((s) => s.ui.currentTimeSec);
   const setIsPlaying = useStudioStore((s) => s.setIsPlaying);
@@ -18,6 +21,8 @@ export function PreviewCanvas() {
   const gradient = SCENE_GRADIENTS[sceneIdx % SCENE_GRADIENTS.length];
 
   const totalDuration = scenes.length > 0 ? scenes[scenes.length - 1].endSec : 30;
+  const musicAudioRef = useRef<HTMLAudioElement | null>(null);
+  const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const showEndOverlay = selectedSection === 'end';
   const showBannerOverlay = selectedSection === 'banner' || selectedSection === 'slideshow';
@@ -33,6 +38,57 @@ export function PreviewCanvas() {
       setIsPlaying(true);
     }
   };
+
+  useEffect(() => {
+    const tracks = [musicAudioRef.current, voiceAudioRef.current].filter(Boolean) as HTMLAudioElement[];
+    for (const el of tracks) {
+      if (!Number.isFinite(el.duration) || el.duration === 0) continue;
+      const drift = Math.abs(el.currentTime - currentTimeSec);
+      if (drift > 0.25) {
+        el.currentTime = Math.max(0, currentTimeSec);
+      }
+    }
+  }, [currentTimeSec]);
+
+  useEffect(() => {
+    const run = async () => {
+      const playables = [
+        {
+          el: musicAudioRef.current,
+          enabled: Boolean(music.enabled && music.assetUrl),
+          volume: Math.max(0, Math.min(1, (music.volume || 0) / 100)),
+        },
+        {
+          el: voiceAudioRef.current,
+          enabled: Boolean(voice.enabled && voice.ttsAssetUrl),
+          volume: 1,
+        },
+      ];
+
+      for (const track of playables) {
+        if (!track.el) continue;
+        track.el.volume = track.volume;
+        if (!track.enabled) {
+          track.el.pause();
+          continue;
+        }
+        if (Math.abs(track.el.currentTime - currentTimeSec) > 0.25) {
+          track.el.currentTime = Math.max(0, currentTimeSec);
+        }
+        if (isPlaying) {
+          try {
+            await track.el.play();
+          } catch {
+            // Ignore autoplay/playback rejections; user can retry via play button.
+          }
+        } else {
+          track.el.pause();
+        }
+      }
+    };
+
+    void run();
+  }, [isPlaying, currentTimeSec, music.enabled, music.assetUrl, music.volume, voice.enabled, voice.ttsAssetUrl]);
 
   return (
     <div className="flex items-center justify-center flex-1 bg-studio-bg p-2 md:p-4">
@@ -106,8 +162,15 @@ export function PreviewCanvas() {
         )}
 
         {/* Progress bar */}
-        <div className="absolute bottom-0 left-0 h-1 bg-white/40 w-1/4" />
+        <div className="absolute bottom-0 left-0 h-1 bg-white/40" style={{ width: `${Math.max(0, Math.min(100, (currentTimeSec / totalDuration) * 100))}%` }} />
       </div>
+
+      {music.enabled && music.assetUrl ? (
+        <audio ref={musicAudioRef} src={music.assetUrl} preload="auto" />
+      ) : null}
+      {voice.enabled && voice.ttsAssetUrl ? (
+        <audio ref={voiceAudioRef} src={voice.ttsAssetUrl} preload="auto" />
+      ) : null}
     </div>
   );
 }

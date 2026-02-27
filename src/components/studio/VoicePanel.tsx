@@ -1,5 +1,8 @@
 import { useStudioStore } from '@/store/useStudioStore';
 import { toast } from 'sonner';
+import { getCurrentProjectId, regenerateProjectVoiceover } from '@/lib/api';
+import { useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
 
 const VOICES = [
   { id: 'female-warm', label: 'Female, American, Warm, Middle-Aged' },
@@ -8,8 +11,36 @@ const VOICES = [
 ];
 
 export function VoicePanel() {
+  const [searchParams] = useSearchParams();
   const voice = useStudioStore((s) => s.spec.tracks.voice);
   const update = useStudioStore((s) => s.updateVoice);
+  const [generating, setGenerating] = useState(false);
+  const projectId = searchParams.get('projectId') || getCurrentProjectId();
+
+  const handleGenerateVoice = async (generateScript: boolean) => {
+    if (!projectId) {
+      toast.error('Generate a project first before creating voiceover.');
+      return;
+    }
+    setGenerating(true);
+    try {
+      const result = await regenerateProjectVoiceover(projectId, {
+        voiceId: voice.voiceId,
+        scriptText: generateScript ? undefined : voice.scriptText,
+        generateScript,
+      });
+      update({
+        voiceId: result.voiceId,
+        scriptText: result.scriptText,
+        ttsAssetUrl: result.ttsAssetUrl,
+      });
+      toast.success(generateScript ? 'Script and voice generated' : 'Voice regenerated');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to generate voiceover');
+    } finally {
+      setGenerating(false);
+    }
+  };
 
   return (
     <div className="flex flex-col h-full">
@@ -52,11 +83,27 @@ export function VoicePanel() {
             </div>
 
             <button
-              onClick={() => toast.success('Voice regenerated')}
-              className="px-4 py-2 text-sm rounded bg-studio-accent hover:bg-studio-accent-hover text-studio-text font-medium transition-colors"
+              onClick={() => { void handleGenerateVoice(true); }}
+              disabled={generating}
+              className="w-full px-4 py-2 text-sm rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text font-medium transition-colors disabled:opacity-50"
             >
-              Regenerate voice
+              {generating ? 'Generating...' : 'Rewrite Script with AI + Generate Voice'}
             </button>
+
+            <button
+              onClick={() => { void handleGenerateVoice(false); }}
+              disabled={generating}
+              className="w-full px-4 py-2 text-sm rounded bg-studio-accent hover:bg-studio-accent-hover text-studio-text font-medium transition-colors disabled:opacity-50"
+            >
+              {generating ? 'Generating...' : 'Regenerate Voice from Current Script'}
+            </button>
+
+            {voice.ttsAssetUrl ? (
+              <div>
+                <label className="text-sm font-medium text-studio-text block mb-2">Voice preview</label>
+                <audio controls src={voice.ttsAssetUrl} className="w-full h-10" preload="none" />
+              </div>
+            ) : null}
           </>
         )}
       </div>
