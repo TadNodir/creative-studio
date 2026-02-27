@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getProject, getRenderStatus, queueExport, regenerateProjectVoiceover } from '@/lib/api';
 import { useStudioStore } from '@/store/useStudioStore';
@@ -21,6 +21,8 @@ export default function StudioProcessing() {
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [messageIndex, setMessageIndex] = useState(0);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const hasStartedRef = useRef(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -36,7 +38,8 @@ export default function StudioProcessing() {
       navigate('/studio', { replace: true });
       return;
     }
-    if (running) return;
+    if (hasStartedRef.current) return;
+    hasStartedRef.current = true;
     setRunning(true);
     setError(null);
 
@@ -77,7 +80,7 @@ export default function StudioProcessing() {
     };
 
     void run();
-  }, [navigate, projectId, running, setSpec]);
+  }, [navigate, projectId, retryNonce, setSpec]);
 
   return (
     <div className="dark min-h-screen bg-studio-bg flex items-center justify-center px-4">
@@ -95,8 +98,9 @@ export default function StudioProcessing() {
             <p className="text-sm text-red-300 mb-3">{error}</p>
             <button
               onClick={() => {
-                setRunning(false);
+                hasStartedRef.current = false;
                 setError(null);
+                setRetryNonce((n) => n + 1);
               }}
               className="px-4 py-2 text-sm rounded bg-studio-accent hover:bg-studio-accent-hover text-white"
             >
@@ -112,4 +116,3 @@ export default function StudioProcessing() {
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
-
