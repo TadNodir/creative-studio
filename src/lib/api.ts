@@ -40,6 +40,13 @@ export type RenderKind = 'preview' | 'final';
 export type RenderStatusResponse = { status: 'queued' | 'running' | 'done' | 'failed'; outputUrl?: string; error?: string };
 export type ProjectAsset = ProjectResponse['assets'][number];
 export type ProjectRender = ProjectResponse['renders'][number];
+export type RegenerateVoiceoverResponse = {
+  ok: true;
+  assetId: string;
+  voiceId: string;
+  scriptText: string;
+  ttsAssetUrl?: string;
+};
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL?.trim() ||
@@ -158,6 +165,19 @@ export async function queueExport(projectId: string, kind: RenderKind = 'preview
 
 export async function getRenderStatus(renderJobId: string): Promise<RenderStatusResponse> {
   return apiFetch<RenderStatusResponse>(`/api/renders/${encodeURIComponent(renderJobId)}`);
+}
+
+export async function regenerateProjectVoiceover(
+  projectId: string,
+  input: { scriptText?: string; voiceId?: string; generateScript?: boolean },
+): Promise<RegenerateVoiceoverResponse> {
+  return apiFetch<RegenerateVoiceoverResponse>(
+    `/api/projects/${encodeURIComponent(projectId)}/voiceover/regenerate`,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
 }
 
 export async function waitForRender(renderJobId: string, timeoutMs = 180_000): Promise<string> {
