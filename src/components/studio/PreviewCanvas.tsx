@@ -133,17 +133,30 @@ export function PreviewCanvas() {
         {/* Bottom banner overlay */}
         {showBannerOverlay && banner.enabled && (
           <div
-            className="absolute bottom-0 left-0 right-0 h-12 flex items-center px-4 gap-3"
+            className="absolute bottom-0 left-0 right-0 h-16 flex items-center px-3 md:px-4 gap-3"
             style={{ backgroundColor: banner.accentColor + 'E6' }}
           >
             {banner.logoUrl && (
               <img src={banner.logoUrl} className="w-7 h-7 rounded object-contain bg-white/20" />
             )}
-            <span className="text-sm font-semibold text-white truncate">{banner.companyName}</span>
-            <span className="ml-auto flex items-center gap-1 text-xs text-white/80">
-              <Globe className="w-3 h-3" />
-              {banner.websiteUrl}
-            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold text-white truncate">{banner.companyName}</div>
+              <div className="text-[11px] text-white/90 flex items-center gap-2 min-w-0">
+                {banner.phone ? (
+                  <span className="flex items-center gap-1 shrink-0">
+                    <Phone className="w-3 h-3" />
+                    <span>{banner.phone}</span>
+                  </span>
+                ) : null}
+                {banner.address ? <span className="truncate">{banner.address}</span> : null}
+                {banner.websiteUrl ? (
+                  <span className="ml-auto flex items-center gap-1 text-white/85 truncate">
+                    <Globe className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{banner.websiteUrl}</span>
+                  </span>
+                ) : null}
+              </div>
+            </div>
           </div>
         )}
 

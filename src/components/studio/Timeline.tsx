@@ -12,7 +12,9 @@ const TRACK_SECTION_MAP: { label: string; trackKey: 'bottomBanner' | 'qrCode' | 
 
 export function Timeline() {
   const scenes = useStudioStore((s) => s.spec.scenes);
+  const endScreen = useStudioStore((s) => s.spec.tracks.endScreen);
   const selectedSceneId = useStudioStore((s) => s.ui.selectedSceneId);
+  const selectedSection = useStudioStore((s) => s.ui.selectedSection);
   const currentTimeSec = useStudioStore((s) => s.ui.currentTimeSec);
   const isPlaying = useStudioStore((s) => s.ui.isPlaying);
   const setSelectedScene = useStudioStore((s) => s.setSelectedScene);
@@ -158,6 +160,29 @@ export function Timeline() {
                 </div>
               );
             })}
+
+            {/* End screen thumbnail (last slide) */}
+            <div
+              onClick={(e) => {
+                e.stopPropagation();
+                setSection('end');
+                setIsPlaying(false);
+                setCurrentTime(Math.max(0, totalDuration - 5));
+              }}
+              className={`flex-1 h-10 md:h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
+                selectedSection === 'end'
+                  ? 'border-studio-border-active'
+                  : 'border-transparent hover:border-studio-border'
+              }`}
+            >
+              {endScreen.logoUrl ? (
+                <img src={endScreen.logoUrl} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full bg-studio-surface flex items-center justify-center">
+                  <span className="text-[9px] md:text-[10px] font-semibold text-studio-text-muted uppercase tracking-wide">End</span>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Track bars */}
