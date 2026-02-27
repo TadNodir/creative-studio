@@ -18,8 +18,8 @@ const StudioPage = () => {
 
   const completeGeneratedProject = (result: { projectId: string; spec: ProjectSpec }) => {
     setSpec(result.spec);
-    navigate(`/studio/editor?projectId=${encodeURIComponent(result.projectId)}`);
-    toast.success('Creative generated!');
+    navigate(`/studio/processing?projectId=${encodeURIComponent(result.projectId)}`);
+    toast.success('Creative generated. Processing started...');
   };
 
   useEffect(() => {

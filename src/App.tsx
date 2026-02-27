@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Studio from "./pages/Studio";
 import StudioEditor from "./pages/StudioEditor";
+import StudioProcessing from "./pages/StudioProcessing";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -18,6 +19,7 @@ const App = () => (
         <Routes>
           <Route path="/" element={<Navigate to="/studio" replace />} />
           <Route path="/studio" element={<Studio />} />
+          <Route path="/studio/processing" element={<StudioProcessing />} />
           <Route path="/studio/editor" element={<StudioEditor />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
