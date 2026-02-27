@@ -16,17 +16,21 @@ export function PreviewCanvas() {
   const setIsPlaying = useStudioStore((s) => s.setIsPlaying);
   const setCurrentTime = useStudioStore((s) => s.setCurrentTime);
 
-  const sceneIdx = scenes.findIndex((s) => s.id === selectedSceneId);
-  const scene = scenes[sceneIdx] ?? scenes[0];
+  const sceneAtCurrentTime = scenes.find((s) => currentTimeSec >= s.startSec && currentTimeSec < s.endSec);
+  const selectedScene = scenes.find((s) => s.id === selectedSceneId);
+  const scene = (isPlaying ? sceneAtCurrentTime : selectedScene) ?? sceneAtCurrentTime ?? selectedScene ?? scenes[0];
+  const sceneIdx = scenes.findIndex((s) => s.id === scene?.id);
   const gradient = SCENE_GRADIENTS[sceneIdx % SCENE_GRADIENTS.length];
 
   const totalDuration = scenes.length > 0 ? scenes[scenes.length - 1].endSec : 30;
+  const endStartSec = Math.max(0, totalDuration - 5);
+  const isEndWindow = currentTimeSec >= endStartSec;
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const wasPlayingRef = useRef(false);
 
-  const showEndOverlay = selectedSection === 'end';
-  const showBannerOverlay = selectedSection === 'banner' || selectedSection === 'slideshow';
+  const showEndOverlay = endScreen.enabled && (selectedSection === 'end' || isEndWindow);
+  const showBannerOverlay = (selectedSection === 'banner' || selectedSection === 'slideshow') && !isEndWindow;
   const showQR = qr.enabled;
 
   const handlePlayToggle = () => {

@@ -98,6 +98,14 @@ export function Timeline() {
   }, [getTimeFromX, setCurrentTime, setSelectedScene]);
 
   const playheadPercent = totalDuration > 0 ? (currentTimeSec / totalDuration) * 100 : 0;
+  const endStartSec = Math.max(0, totalDuration - 5);
+  const isEndWindow = tracks.endScreen.enabled && currentTimeSec >= endStartSec;
+  const scenesTimelineDuration = tracks.endScreen.enabled ? endStartSec : totalDuration;
+  const sceneThumbWidthPercent = scenes.length > 0
+    ? ((scenesTimelineDuration / totalDuration) * 100) / scenes.length
+    : 0;
+  const endThumbWidthPercent = tracks.endScreen.enabled ? ((totalDuration - scenesTimelineDuration) / totalDuration) * 100 : 0;
+  const activeSceneAtTime = scenes.find((s) => currentTimeSec >= s.startSec && currentTimeSec < s.endSec);
 
   const formatTime = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -128,7 +136,7 @@ export function Timeline() {
           {/* Scene thumbnails + playhead */}
           <div
             ref={timelineRef}
-            className="flex gap-1 relative mb-2 cursor-pointer select-none"
+            className="flex relative mb-2 cursor-pointer select-none"
             onMouseDown={handleTimelineMouseDown}
           >
             {/* Playhead */}
@@ -140,7 +148,7 @@ export function Timeline() {
             </div>
 
             {scenes.map((scene, i) => {
-              const active = scene.id === selectedSceneId;
+              const active = !isEndWindow && ((isPlaying ? activeSceneAtTime?.id : selectedSceneId) === scene.id);
               return (
                 <div
                   key={scene.id}
@@ -148,9 +156,10 @@ export function Timeline() {
                     e.stopPropagation();
                     setSelectedScene(scene.id);
                   }}
-                  className={`flex-1 h-10 md:h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
+                  className={`h-10 md:h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
                     active ? 'border-studio-border-active' : 'border-transparent hover:border-studio-border'
                   }`}
+                  style={{ width: `${sceneThumbWidthPercent}%` }}
                 >
                   {scene.imageUrl ? (
                     <img src={scene.imageUrl} className="w-full h-full object-cover" />
@@ -162,33 +171,41 @@ export function Timeline() {
             })}
 
             {/* End screen thumbnail (last slide) */}
-            <div
-              onClick={(e) => {
-                e.stopPropagation();
-                setSection('end');
-                setIsPlaying(false);
-                setCurrentTime(Math.max(0, totalDuration - 5));
-              }}
-              className={`flex-1 h-10 md:h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
-                selectedSection === 'end'
-                  ? 'border-studio-border-active'
-                  : 'border-transparent hover:border-studio-border'
-              }`}
-            >
-              {endScreen.logoUrl ? (
-                <img src={endScreen.logoUrl} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full bg-studio-surface flex items-center justify-center">
-                  <span className="text-[9px] md:text-[10px] font-semibold text-studio-text-muted uppercase tracking-wide">End</span>
-                </div>
-              )}
-            </div>
+            {tracks.endScreen.enabled && (
+              <div
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSection('end');
+                  setIsPlaying(false);
+                  setCurrentTime(endStartSec);
+                }}
+                className={`h-10 md:h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
+                  isEndWindow || selectedSection === 'end'
+                    ? 'border-studio-border-active'
+                    : 'border-transparent hover:border-studio-border'
+                }`}
+                style={{ width: `${endThumbWidthPercent}%` }}
+              >
+                {endScreen.logoUrl ? (
+                  <img src={endScreen.logoUrl} className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full bg-studio-surface flex items-center justify-center">
+                    <span className="text-[9px] md:text-[10px] font-semibold text-studio-text-muted uppercase tracking-wide">End</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Track bars */}
           <div className="space-y-0.5">
             {TRACK_SECTION_MAP.map((track) => {
               const enabled = tracks[track.trackKey].enabled;
+              const activeDurationSec =
+                track.trackKey === 'bottomBanner' && tracks.endScreen.enabled
+                  ? endStartSec
+                  : totalDuration;
+              const trackWidthPct = totalDuration > 0 ? (activeDurationSec / totalDuration) * 100 : 100;
               return (
                 <div
                   key={track.label}
@@ -196,9 +213,10 @@ export function Timeline() {
                   className="flex items-center gap-0 cursor-pointer"
                 >
                   <div
-                    className={`h-4 md:h-5 flex-1 rounded-sm flex items-center px-1.5 md:px-2 transition-colors hover:opacity-80 ${
+                    className={`h-4 md:h-5 rounded-sm flex items-center px-1.5 md:px-2 transition-colors hover:opacity-80 ${
                       enabled ? track.color : 'bg-studio-surface'
                     }`}
+                    style={{ width: `${trackWidthPct}%` }}
                   >
                     <span className="text-[9px] md:text-[10px] font-bold text-white truncate">{track.label}</span>
                   </div>
