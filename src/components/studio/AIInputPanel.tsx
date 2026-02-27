@@ -34,6 +34,11 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
       setSuggesting(false);
       return;
     }
+    if (loading) {
+      setBusinessCandidates([]);
+      setSuggesting(false);
+      return;
+    }
     const query = value.trim();
     if (query.length < 2) {
       setBusinessCandidates([]);
@@ -64,7 +69,7 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [inputType, value]);
+  }, [inputType, value, loading]);
 
   const handleGenerate = async () => {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
@@ -107,10 +112,11 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   const handleSelectCandidate = async (candidate: BusinessCandidate) => {
     setSelectedPlaceId(candidate.placeId);
     setValue(candidate.name);
+    setBusinessCandidates([]);
+    setSuggesting(false);
     setLoading(true);
     try {
       const result = await generateCreativeFromBusinessPlaceId(candidate.placeId);
-      setBusinessCandidates([]);
       setSelectedPlaceId(null);
       applyGeneratedProject(result);
     } catch (error) {
