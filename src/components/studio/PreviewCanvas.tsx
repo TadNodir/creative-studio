@@ -23,6 +23,7 @@ export function PreviewCanvas() {
   const totalDuration = scenes.length > 0 ? scenes[scenes.length - 1].endSec : 30;
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const wasPlayingRef = useRef(false);
 
   const showEndOverlay = selectedSection === 'end';
   const showBannerOverlay = selectedSection === 'banner' || selectedSection === 'slideshow';
@@ -40,15 +41,17 @@ export function PreviewCanvas() {
   };
 
   useEffect(() => {
+    // Only seek while paused (scrubbing). While playing, let audio clock run naturally.
+    if (isPlaying) return;
     const tracks = [musicAudioRef.current, voiceAudioRef.current].filter(Boolean) as HTMLAudioElement[];
     for (const el of tracks) {
       if (!Number.isFinite(el.duration) || el.duration === 0) continue;
       const drift = Math.abs(el.currentTime - currentTimeSec);
-      if (drift > 0.25) {
+      if (drift > 0.08) {
         el.currentTime = Math.max(0, currentTimeSec);
       }
     }
-  }, [currentTimeSec]);
+  }, [currentTimeSec, isPlaying]);
 
   useEffect(() => {
     const run = async () => {
@@ -72,19 +75,23 @@ export function PreviewCanvas() {
           track.el.pause();
           continue;
         }
-        if (Math.abs(track.el.currentTime - currentTimeSec) > 0.25) {
+        // Seek once when transitioning into playing, or when paused scrub position changed.
+        if ((!wasPlayingRef.current && isPlaying) || !isPlaying) {
           track.el.currentTime = Math.max(0, currentTimeSec);
         }
         if (isPlaying) {
-          try {
-            await track.el.play();
-          } catch {
-            // Ignore autoplay/playback rejections; user can retry via play button.
+          if (track.el.paused) {
+            try {
+              await track.el.play();
+            } catch {
+              // Ignore autoplay/playback rejections; user can retry via play button.
+            }
           }
         } else {
           track.el.pause();
         }
       }
+      wasPlayingRef.current = isPlaying;
     };
 
     void run();
