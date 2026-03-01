@@ -90,12 +90,12 @@ export function SlideshowPanel() {
             <div
               key={scene.id}
               onClick={() => setSelectedScene(scene.id)}
-              className={`flex items-center gap-3 p-2 rounded-lg cursor-pointer transition-colors ${
+              className={`flex items-start gap-2 lg:gap-3 p-2 rounded-lg cursor-pointer transition-colors ${
                 active ? 'bg-studio-surface-active border border-studio-border-active' : 'bg-studio-surface hover:bg-studio-surface-hover border border-transparent'
               }`}
             >
               {/* Thumbnail */}
-              <div className="relative w-[100px] h-[56px] rounded overflow-hidden flex-shrink-0">
+              <div className="relative w-[84px] h-[48px] lg:w-[100px] lg:h-[56px] rounded overflow-hidden flex-shrink-0">
                 {scene.imageUrl ? (
                   <img src={scene.imageUrl} alt={scene.label} className="w-full h-full object-cover" />
                 ) : (
@@ -120,7 +120,7 @@ export function SlideshowPanel() {
               </div>
 
               {/* Info */}
-              <div className="flex-1 min-w-0">
+              <div className="flex-1 min-w-0 pr-1">
                 <p className="text-sm font-medium text-studio-text">Image #{i + 1}</p>
                 <p className="text-xs text-studio-text-muted">
                   from {scene.startSec} to {scene.endSec} seconds
@@ -128,7 +128,7 @@ export function SlideshowPanel() {
                 {active && (
                   <p className="text-xs text-studio-accent mt-0.5">Currently visible</p>
                 )}
-                <div className="flex items-center gap-1 mt-1">
+                <div className="grid grid-cols-[60px_minmax(0,1fr)_12px] items-center gap-1 mt-1">
                   <label className="text-[10px] text-studio-text-dim">Duration:</label>
                   <input
                     type="number"
@@ -137,17 +137,17 @@ export function SlideshowPanel() {
                     value={dur}
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) => handleDurationChange(scene.id, parseInt(e.target.value, 10) || 2)}
-                    className="w-12 h-5 text-xs bg-studio-surface border border-studio-border rounded px-1 text-studio-text"
+                    className="w-full max-w-[88px] h-5 text-xs bg-studio-surface border border-studio-border rounded px-1 text-studio-text"
                   />
                   <span className="text-[10px] text-studio-text-dim">s</span>
                 </div>
-                <div className="flex items-center gap-1 mt-1.5">
+                <div className="grid grid-cols-[60px_minmax(0,1fr)] items-center gap-1 mt-1.5">
                   <label className="text-[10px] text-studio-text-dim">Transition:</label>
                   <select
                     value={scene.transition ?? 'fade'}
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) => updateScene(scene.id, { transition: e.target.value as SceneTransition })}
-                    className="h-6 text-xs bg-studio-surface border border-studio-border rounded px-1 text-studio-text"
+                    className="w-full min-w-0 max-w-[140px] h-6 text-xs bg-studio-surface border border-studio-border rounded px-1 text-studio-text"
                   >
                     {TRANSITION_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -159,7 +159,7 @@ export function SlideshowPanel() {
               </div>
 
               {/* Reorder */}
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-0.5 shrink-0">
                 <button
                   onClick={(e) => { e.stopPropagation(); reorderScene(scene.id, 'up'); }}
                   disabled={i === 0}
