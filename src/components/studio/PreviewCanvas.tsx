@@ -109,6 +109,8 @@ export function PreviewCanvas() {
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const wasPlayingRef = useRef(false);
+  const musicEndedRef = useRef(false);
+  const voiceEndedRef = useRef(false);
 
   const showEndOverlay = endScreen.enabled && (selectedSection === 'end' || isEndWindow);
   const showBannerOverlay = (selectedSection === 'banner' || selectedSection === 'slideshow') && !isEndWindow;
@@ -126,6 +128,27 @@ export function PreviewCanvas() {
   };
 
   useEffect(() => {
+    const musicEl = musicAudioRef.current;
+    const voiceEl = voiceAudioRef.current;
+    if (!musicEl && !voiceEl) return;
+
+    const onMusicEnded = () => {
+      musicEndedRef.current = true;
+    };
+    const onVoiceEnded = () => {
+      voiceEndedRef.current = true;
+    };
+
+    musicEl?.addEventListener('ended', onMusicEnded);
+    voiceEl?.addEventListener('ended', onVoiceEnded);
+
+    return () => {
+      musicEl?.removeEventListener('ended', onMusicEnded);
+      voiceEl?.removeEventListener('ended', onVoiceEnded);
+    };
+  }, []);
+
+  useEffect(() => {
     // Only seek while paused (scrubbing). While playing, let audio clock run naturally.
     if (isPlaying) return;
     const tracks = [musicAudioRef.current, voiceAudioRef.current].filter(Boolean) as HTMLAudioElement[];
@@ -140,16 +163,23 @@ export function PreviewCanvas() {
 
   useEffect(() => {
     const run = async () => {
+      if (!wasPlayingRef.current && isPlaying) {
+        musicEndedRef.current = false;
+        voiceEndedRef.current = false;
+      }
+
       const playables = [
         {
           el: musicAudioRef.current,
           enabled: Boolean(music.enabled && music.assetUrl),
           volume: Math.max(0, Math.min(1, (music.volume || 0) / 100)),
+          endedRef: musicEndedRef,
         },
         {
           el: voiceAudioRef.current,
           enabled: Boolean(voice.enabled && voice.ttsAssetUrl),
           volume: 1,
+          endedRef: voiceEndedRef,
         },
       ];
 
@@ -165,6 +195,9 @@ export function PreviewCanvas() {
           track.el.currentTime = Math.max(0, currentTimeSec);
         }
         if (isPlaying) {
+          if (track.endedRef.current || track.el.ended) {
+            continue;
+          }
           if (track.el.paused) {
             try {
               await track.el.play();
