@@ -105,6 +105,7 @@ export function PreviewCanvas() {
   const transitionWindowSec = Math.min(TRANSITION_SEC, activeSceneDuration * 0.45);
   const transitionWindowStart = Math.max(0, activeSceneDuration - transitionWindowSec);
   const timeInActiveScene = activeSceneByTime ? clampedPlayTime - activeSceneByTime.startSec : 0;
+  const isEndWindow = currentTimeSec >= endStartSec;
   const isTransitionWindow = isPlaying
     && !isEndWindow
     && activeIdxByTime < scenes.length - 1
@@ -115,7 +116,6 @@ export function PreviewCanvas() {
   const outgoingScene = isTransitionWindow ? scenes[activeIdxByTime] : scene;
   const incomingScene = isTransitionWindow ? scenes[activeIdxByTime + 1] : undefined;
   const incomingTransition = incomingScene?.transition ?? 'fade';
-  const isEndWindow = currentTimeSec >= endStartSec;
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const wasPlayingRef = useRef(false);
