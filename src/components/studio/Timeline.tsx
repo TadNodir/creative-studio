@@ -164,10 +164,11 @@ export function Timeline() {
           >
             {/* Playhead */}
             <div
-              className="absolute top-0 bottom-0 w-0.5 bg-red-500 z-10 pointer-events-none"
+              className="absolute top-0 bottom-0 w-1.5 bg-white border-x border-black/55 z-20 pointer-events-none"
               style={{ left: `${playheadPercent}%` }}
             >
-              <div className="w-0 h-0 border-l-[5px] border-r-[5px] border-t-[6px] border-l-transparent border-r-transparent border-t-red-500 absolute -top-0 -left-[4.5px]" />
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3.5 h-1.5 rounded-full bg-white border border-black/55" />
+              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-3.5 h-1.5 rounded-full bg-white border border-black/55" />
             </div>
 
             {scenes.map((scene, i) => {

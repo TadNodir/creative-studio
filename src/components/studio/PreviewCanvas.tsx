@@ -1,8 +1,66 @@
 import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
 import { QrCode, Globe, Phone, Pause } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
+import type { Scene, SceneTransition } from '@/types/projectSpec';
 
 const SCENE_SLOT_SEC = 4;
+const TRANSITION_SEC = 0.45;
+
+function getSceneTransitionStyle(type: SceneTransition | undefined, progress: number, mode: 'incoming' | 'outgoing') {
+  const p = Math.max(0, Math.min(1, progress));
+  if ((type ?? 'fade') === 'none') {
+    return mode === 'incoming'
+      ? { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' }
+      : { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' };
+  }
+
+  if (mode === 'outgoing') {
+    const opacity = 1 - p * 0.9;
+    const scale = 1 + p * 0.02;
+    return { opacity, transform: `translate3d(0,0,0) scale(${scale})` };
+  }
+
+  switch (type ?? 'fade') {
+    case 'slide-left': {
+      const x = (1 - p) * 8;
+      return { opacity: 0.45 + p * 0.55, transform: `translate3d(${x}%,0,0) scale(1)` };
+    }
+    case 'slide-right': {
+      const x = (1 - p) * -8;
+      return { opacity: 0.45 + p * 0.55, transform: `translate3d(${x}%,0,0) scale(1)` };
+    }
+    case 'zoom': {
+      const scale = 1.08 - p * 0.08;
+      return { opacity: 0.45 + p * 0.55, transform: `translate3d(0,0,0) scale(${scale})` };
+    }
+    case 'none':
+      return { opacity: 1, transform: 'translate3d(0,0,0) scale(1)' };
+    case 'fade':
+    default:
+      return { opacity: 0.45 + p * 0.55, transform: 'translate3d(0,0,0) scale(1)' };
+  }
+}
+
+function SceneVisual({
+  scene,
+  fallbackIndex,
+  style,
+}: {
+  scene: Scene | undefined;
+  fallbackIndex: number;
+  style?: CSSProperties;
+}) {
+  const gradient = SCENE_GRADIENTS[Math.max(0, fallbackIndex) % SCENE_GRADIENTS.length];
+  return (
+    <div className="absolute inset-0" style={style}>
+      {scene?.imageUrl ? (
+        <img src={scene.imageUrl} className="w-full h-full object-cover" />
+      ) : (
+        <div className="w-full h-full" style={{ background: gradient }} />
+      )}
+    </div>
+  );
+}
 
 export function PreviewCanvas() {
   const scenes = useStudioStore((s) => s.spec.scenes);
@@ -32,8 +90,21 @@ export function PreviewCanvas() {
   })();
   const selectedScene = scenes.find((s) => s.id === selectedSceneId);
   const scene = (isPlaying ? sceneAtCurrentTime : selectedScene) ?? sceneAtCurrentTime ?? selectedScene ?? scenes[0];
-  const sceneIdx = scenes.findIndex((s) => s.id === scene?.id);
-  const gradient = SCENE_GRADIENTS[sceneIdx % SCENE_GRADIENTS.length];
+  const sceneIdx = Math.max(0, scenes.findIndex((s) => s.id === scene?.id));
+  const transitionWindowStart = SCENE_SLOT_SEC - TRANSITION_SEC;
+  const clampedPlayTime = Math.max(0, Math.min(currentTimeSec, Math.max(0, endStartSec - 0.0001)));
+  const activeIdxByTime = Math.min(scenes.length - 1, Math.floor(clampedPlayTime / SCENE_SLOT_SEC));
+  const timeInActiveScene = clampedPlayTime - activeIdxByTime * SCENE_SLOT_SEC;
+  const isTransitionWindow = isPlaying
+    && !isEndWindow
+    && activeIdxByTime < scenes.length - 1
+    && timeInActiveScene >= transitionWindowStart;
+  const transitionProgress = isTransitionWindow
+    ? Math.max(0, Math.min(1, (timeInActiveScene - transitionWindowStart) / TRANSITION_SEC))
+    : 0;
+  const outgoingScene = isTransitionWindow ? scenes[activeIdxByTime] : scene;
+  const incomingScene = isTransitionWindow ? scenes[activeIdxByTime + 1] : undefined;
+  const incomingTransition = incomingScene?.transition ?? 'fade';
   const isEndWindow = currentTimeSec >= endStartSec;
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -115,11 +186,18 @@ export function PreviewCanvas() {
     <div className="flex items-center justify-center flex-1 bg-studio-bg p-2 md:p-4">
       <div className="relative w-full max-w-[960px] aspect-video rounded-lg overflow-hidden shadow-2xl border border-studio-border">
         {/* Scene image */}
-        {scene?.imageUrl ? (
-          <img src={scene.imageUrl} className="w-full h-full object-cover" />
-        ) : (
-          <div className="w-full h-full" style={{ background: gradient }} />
-        )}
+        <SceneVisual
+          scene={outgoingScene}
+          fallbackIndex={Math.max(0, scenes.findIndex((s) => s.id === outgoingScene?.id))}
+          style={isTransitionWindow ? getSceneTransitionStyle(incomingTransition, transitionProgress, 'outgoing') : undefined}
+        />
+        {isTransitionWindow ? (
+          <SceneVisual
+            scene={incomingScene}
+            fallbackIndex={Math.max(0, scenes.findIndex((s) => s.id === incomingScene?.id))}
+            style={getSceneTransitionStyle(incomingTransition, transitionProgress, 'incoming')}
+          />
+        ) : null}
 
         {/* Play/Pause button overlay */}
         <div className="absolute inset-0 flex items-center justify-center">

@@ -4,6 +4,15 @@ import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getCurrentProjectId, uploadProjectAsset } from '@/lib/api';
 import { toast } from 'sonner';
+import type { SceneTransition } from '@/types/projectSpec';
+
+const TRANSITION_OPTIONS: Array<{ value: SceneTransition; label: string }> = [
+  { value: 'fade', label: 'Fade' },
+  { value: 'slide-left', label: 'Slide Left' },
+  { value: 'slide-right', label: 'Slide Right' },
+  { value: 'zoom', label: 'Zoom In' },
+  { value: 'none', label: 'Cut (None)' },
+];
 
 export function SlideshowPanel() {
   const scenes = useStudioStore((s) => s.spec.scenes);
@@ -116,6 +125,21 @@ export function SlideshowPanel() {
                     className="w-12 h-5 text-xs bg-studio-surface border border-studio-border rounded px-1 text-studio-text"
                   />
                   <span className="text-[10px] text-studio-text-dim">s</span>
+                </div>
+                <div className="flex items-center gap-1 mt-1.5">
+                  <label className="text-[10px] text-studio-text-dim">Transition:</label>
+                  <select
+                    value={scene.transition ?? 'fade'}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => updateScene(scene.id, { transition: e.target.value as SceneTransition })}
+                    className="h-6 text-xs bg-studio-surface border border-studio-border rounded px-1 text-studio-text"
+                  >
+                    {TRANSITION_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 

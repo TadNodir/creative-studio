@@ -20,6 +20,7 @@ export function createMockSpec(source?: string): ProjectSpec {
       endSec: (i + 1) * 4,
       imageUrl: '',
       label: `Scene ${i + 1}`,
+      transition: 'fade',
     })),
     tracks: {
       bottomBanner: {
