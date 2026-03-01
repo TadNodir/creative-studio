@@ -113,12 +113,14 @@ const StudioEditor = () => {
         <IconNav />
 
         {/* Left panel */}
-        <div className="w-[340px] min-w-[340px] border-r border-studio-border bg-studio-bg overflow-hidden flex flex-col">
+        <div className="w-[280px] lg:w-[300px] xl:w-[340px] min-w-[260px] border-r border-studio-border bg-studio-bg overflow-hidden flex flex-col">
           <PanelComponent />
         </div>
 
         {/* Center: preview */}
-        <PreviewCanvas />
+        <div className="flex-1 min-w-0 flex">
+          <PreviewCanvas />
+        </div>
       </div>
 
       {/* Timeline */}

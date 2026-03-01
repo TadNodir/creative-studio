@@ -83,12 +83,21 @@ export function Timeline() {
   }, [totalDuration]);
 
   const handleTimelineMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
     isDragging.current = true;
     const t = getTimeFromX(e.clientX);
     setCurrentTime(t);
     setIsPlaying(false);
     const scene = sceneByTime(t) || scenes[scenes.length - 1];
-    if (scene) setSelectedScene(scene.id);
+    if (scene) {
+      setSelectedScene(scene.id);
+      setSection('slideshow');
+    }
+  };
+
+  const handlePlayheadMouseDown = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    handleTimelineMouseDown(e);
   };
 
   useEffect(() => {
@@ -104,7 +113,10 @@ export function Timeline() {
       const clamped = Math.max(0, Math.min(t, Math.max(0, endStart - 0.0001)));
       const scene = store.spec.scenes.find((s) => clamped >= s.startSec && clamped < s.endSec)
         || store.spec.scenes[store.spec.scenes.length - 1];
-      if (scene) setSelectedScene(scene.id);
+      if (scene) {
+        setSelectedScene(scene.id);
+        setSection('slideshow');
+      }
     };
     const handleMouseUp = () => {
       isDragging.current = false;
@@ -147,22 +159,30 @@ export function Timeline() {
         </div>
 
         {/* Timeline content */}
-        <div className="flex-1 min-w-0 overflow-x-auto">
-          {/* Scene thumbnails + playhead */}
-          <div
-            ref={timelineRef}
-            className="flex relative mb-2 cursor-pointer select-none"
-            onMouseDown={handleTimelineMouseDown}
-          >
-            {/* Playhead */}
+        <div className="flex-1 min-w-0 overflow-hidden">
+          <div className="relative pt-4 md:pt-5">
+            {/* Global playhead across slides + track rows */}
             <div
-              className="absolute top-0 bottom-0 w-1.5 bg-white border-x border-black/55 z-20 pointer-events-none"
+              className="absolute top-0 bottom-0 w-[2px] bg-slate-100 z-20"
               style={{ left: `${playheadPercent}%` }}
             >
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3.5 h-1.5 rounded-full bg-white border border-black/55" />
-              <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-3.5 h-1.5 rounded-full bg-white border border-black/55" />
+              <div
+                className="absolute -left-3 -right-3 -top-3 -bottom-2 cursor-ew-resize"
+                onMouseDown={handlePlayheadMouseDown}
+              />
+              <div
+                className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-[88%] w-0 h-0 border-l-[8px] border-r-[8px] border-b-[12px] border-l-transparent border-r-transparent border-b-slate-100 cursor-ew-resize"
+                onMouseDown={handlePlayheadMouseDown}
+              />
+              <div className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-2.5 h-1 rounded-sm bg-slate-100 border border-slate-500/70" />
             </div>
 
+            {/* Scene thumbnails */}
+            <div
+              ref={timelineRef}
+              className="flex relative mb-3 md:mb-4 cursor-pointer select-none"
+              onMouseDown={handleTimelineMouseDown}
+            >
             {scenes.map((scene, i) => {
               const active = !isEndWindow && ((isPlaying ? activeSceneAtTime?.id : selectedSceneId) === scene.id);
               return (
@@ -171,8 +191,9 @@ export function Timeline() {
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedScene(scene.id);
+                    setSection('slideshow');
                   }}
-                  className={`h-10 md:h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
+                  className={`h-9 md:h-10 lg:h-[52px] box-border rounded cursor-pointer overflow-hidden border-2 transition-colors ${
                     active ? 'border-studio-border-active' : 'border-transparent hover:border-studio-border'
                   }`}
                   style={{ width: `${Math.max(0, ((scene.endSec - scene.startSec) / totalDuration) * 100)}%` }}
@@ -195,7 +216,7 @@ export function Timeline() {
                   setIsPlaying(false);
                   setCurrentTime(endStartSec);
                 }}
-                className={`h-10 md:h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
+                className={`h-9 md:h-10 lg:h-[52px] box-border rounded cursor-pointer overflow-hidden border-2 transition-colors ${
                   isEndWindow || selectedSection === 'end'
                     ? 'border-studio-border-active'
                     : 'border-transparent hover:border-studio-border'
@@ -211,34 +232,35 @@ export function Timeline() {
                 )}
               </div>
             )}
-          </div>
+            </div>
 
-          {/* Track bars */}
-          <div className="space-y-0.5">
-            {TRACK_SECTION_MAP.map((track) => {
-              const enabled = tracks[track.trackKey].enabled;
-              const activeDurationSec =
-                track.trackKey === 'bottomBanner' && tracks.endScreen.enabled
-                  ? endStartSec
-                  : totalDuration;
-              const trackWidthPct = totalDuration > 0 ? (activeDurationSec / totalDuration) * 100 : 100;
-              return (
-                <div
-                  key={track.label}
-                  onClick={() => setSection(track.sectionId)}
-                  className="flex items-center gap-0 cursor-pointer"
-                >
+            {/* Track bars */}
+            <div className="space-y-0.5">
+              {TRACK_SECTION_MAP.map((track) => {
+                const enabled = tracks[track.trackKey].enabled;
+                const activeDurationSec =
+                  track.trackKey === 'bottomBanner' && tracks.endScreen.enabled
+                    ? endStartSec
+                    : totalDuration;
+                const trackWidthPct = totalDuration > 0 ? (activeDurationSec / totalDuration) * 100 : 100;
+                return (
                   <div
-                    className={`h-4 md:h-5 rounded-sm flex items-center px-1.5 md:px-2 transition-colors hover:opacity-80 ${
-                      enabled ? track.color : 'bg-studio-surface'
-                    }`}
-                    style={{ width: `${trackWidthPct}%` }}
+                    key={track.label}
+                    onClick={() => setSection(track.sectionId)}
+                    className="flex items-center gap-0 cursor-pointer"
                   >
-                    <span className="text-[9px] md:text-[10px] font-bold text-white truncate">{track.label}</span>
+                    <div
+                      className={`h-3.5 md:h-4 lg:h-5 box-border rounded-sm flex items-center px-1 md:px-1.5 lg:px-2 transition-colors hover:opacity-80 ${
+                        enabled ? track.color : 'bg-studio-surface'
+                      }`}
+                      style={{ width: `${trackWidthPct}%` }}
+                    >
+                      <span className="text-[9px] md:text-[10px] font-bold text-white truncate">{track.label}</span>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>

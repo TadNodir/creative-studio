@@ -221,8 +221,8 @@ export function PreviewCanvas() {
   }, [isPlaying, currentTimeSec, music.enabled, music.assetUrl, music.volume, voice.enabled, voice.ttsAssetUrl]);
 
   return (
-    <div className="flex items-center justify-center flex-1 bg-studio-bg p-2 md:p-4">
-      <div className="relative w-full max-w-[960px] aspect-video rounded-lg overflow-hidden shadow-2xl border border-studio-border">
+    <div className="flex items-center justify-center flex-1 min-w-0 bg-studio-bg p-2 md:p-3 lg:p-4">
+      <div className="relative w-full max-w-[820px] lg:max-w-[980px] xl:max-w-[1180px] 2xl:max-w-[1320px] max-h-[calc(100vh-300px)] lg:max-h-[calc(100vh-280px)] xl:max-h-[calc(100vh-250px)] aspect-video rounded-lg overflow-hidden shadow-2xl border border-studio-border">
         {/* Scene image */}
         <SceneVisual
           scene={outgoingScene}
