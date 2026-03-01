@@ -259,9 +259,9 @@ export function PreviewCanvas() {
           </button>
         </div>
 
-        {/* QR code overlay */}
-        {showQR && (
-          <div className="absolute top-3 right-3 w-14 h-14 bg-white rounded-md p-1 shadow-lg">
+        {/* QR code overlay (normal scenes) */}
+        {showQR && !showEndOverlay && (
+          <div className="absolute top-3 right-3 w-12 h-12 bg-white rounded-md p-1 shadow-lg">
             <img src={qrImageUrl} alt="QR code" className="w-full h-full object-contain" />
           </div>
         )}
@@ -269,15 +269,15 @@ export function PreviewCanvas() {
         {/* Bottom banner overlay */}
         {showBannerOverlay && banner.enabled && (
           <div
-            className="absolute bottom-0 left-0 right-0 h-16 flex items-center px-3 md:px-4 gap-3"
+            className="absolute bottom-0 left-0 right-0 h-12 md:h-14 flex items-center px-2.5 md:px-3 gap-2.5"
             style={{ backgroundColor: banner.accentColor + 'E6' }}
           >
             {banner.logoUrl && (
-              <img src={banner.logoUrl} className="w-7 h-7 rounded object-contain bg-white/20" />
+              <img src={banner.logoUrl} className="w-6 h-6 rounded object-contain bg-white/20" />
             )}
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-white truncate">{banner.companyName}</div>
-              <div className="text-[11px] text-white/90 flex items-center gap-2 min-w-0">
+              <div className="text-xs md:text-sm font-semibold text-white truncate">{banner.companyName}</div>
+              <div className="text-[10px] md:text-[11px] text-white/90 flex items-center gap-2 min-w-0">
                 {banner.phone ? (
                   <span className="flex items-center gap-1 shrink-0">
                     <Phone className="w-3 h-3" />
@@ -299,11 +299,16 @@ export function PreviewCanvas() {
         {/* End screen overlay */}
         {showEndOverlay && endScreen.enabled && (
           <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-            <div className="bg-white rounded-xl p-8 text-center max-w-[320px] w-full shadow-2xl">
+            <div className="relative bg-white rounded-xl p-6 text-center max-w-[360px] w-full shadow-2xl">
+              {showQR ? (
+                <div className="absolute top-3 right-3 w-12 h-12 bg-white rounded-md p-1 border border-gray-200 shadow-sm">
+                  <img src={qrImageUrl} alt="QR code" className="w-full h-full object-contain" />
+                </div>
+              ) : null}
               {endScreen.logoUrl && (
                 <img src={endScreen.logoUrl} className="w-14 h-14 mx-auto mb-3 rounded object-contain" />
               )}
-              <h3 className="text-lg font-bold text-gray-900">{endScreen.companyName}</h3>
+              <h3 className="text-lg font-bold text-gray-900 pr-12">{endScreen.companyName}</h3>
               <p className="text-sm text-gray-500 mt-1 flex items-center justify-center gap-1">
                 <Phone className="w-3 h-3" />
                 {endScreen.phone || '[phone number here]'}
