@@ -113,7 +113,7 @@ export function PreviewCanvas() {
   const voiceEndedRef = useRef(false);
 
   const showEndOverlay = endScreen.enabled && (selectedSection === 'end' || isEndWindow);
-  const showBannerOverlay = (selectedSection === 'banner' || selectedSection === 'slideshow') && !isEndWindow;
+  const showBannerOverlay = selectedSection !== 'end' && !isEndWindow;
   const showQR = qr.enabled;
 
   const handlePlayToggle = () => {
