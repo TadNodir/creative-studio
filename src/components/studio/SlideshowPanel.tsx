@@ -15,9 +15,11 @@ const TRANSITION_OPTIONS: Array<{ value: SceneTransition; label: string }> = [
 ];
 
 export function SlideshowPanel() {
+  const spec = useStudioStore((s) => s.spec);
   const scenes = useStudioStore((s) => s.spec.scenes);
   const selectedSceneId = useStudioStore((s) => s.ui.selectedSceneId);
-  const { setSelectedScene, updateScene, reorderScene } = useStudioStore();
+  const currentTimeSec = useStudioStore((s) => s.ui.currentTimeSec);
+  const { setSelectedScene, setCurrentTime, setSpec, updateScene, reorderScene } = useStudioStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const changingId = useRef<string>('');
   const [searchParams] = useSearchParams();
@@ -47,20 +49,32 @@ export function SlideshowPanel() {
   };
 
   const handleDurationChange = (id: string, newDur: number) => {
-    if (newDur < 1) return;
+    const clampedDuration = Math.max(2, Math.min(59, newDur));
     const scenesCopy = [...scenes];
     const idx = scenesCopy.findIndex((s) => s.id === id);
     if (idx === -1) return;
     const oldDur = scenesCopy[idx].endSec - scenesCopy[idx].startSec;
-    const diff = newDur - oldDur;
+    const diff = clampedDuration - oldDur;
     // adjust this scene and all subsequent
-    scenesCopy[idx] = { ...scenesCopy[idx], endSec: scenesCopy[idx].startSec + newDur };
+    scenesCopy[idx] = { ...scenesCopy[idx], endSec: scenesCopy[idx].startSec + clampedDuration };
     for (let i = idx + 1; i < scenesCopy.length; i++) {
-      const dur = scenesCopy[i].endSec - scenesCopy[i].startSec;
       scenesCopy[i] = { ...scenesCopy[i], startSec: scenesCopy[i].startSec + diff, endSec: scenesCopy[i].endSec + diff };
     }
-    // Update total duration is implicit - just update each scene
-    scenesCopy.forEach((sc) => updateScene(sc.id, { startSec: sc.startSec, endSec: sc.endSec }));
+    const previousScenesEnd = scenes.length > 0 ? scenes[scenes.length - 1]!.endSec : 0;
+    const currentEndTailSec = Math.max(0, spec.format.durationSec - previousScenesEnd);
+    const newScenesEnd = scenesCopy.length > 0 ? scenesCopy[scenesCopy.length - 1]!.endSec : 0;
+
+    setSpec({
+      ...spec,
+      format: {
+        ...spec.format,
+        durationSec: newScenesEnd + currentEndTailSec,
+      },
+      scenes: scenesCopy,
+    });
+    if (currentTimeSec > newScenesEnd + currentEndTailSec) {
+      setCurrentTime(newScenesEnd + currentEndTailSec);
+    }
   };
 
   return (
@@ -118,10 +132,11 @@ export function SlideshowPanel() {
                   <label className="text-[10px] text-studio-text-dim">Duration:</label>
                   <input
                     type="number"
-                    min={1}
+                    min={2}
+                    max={59}
                     value={dur}
                     onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => handleDurationChange(scene.id, parseInt(e.target.value) || 1)}
+                    onChange={(e) => handleDurationChange(scene.id, parseInt(e.target.value, 10) || 2)}
                     className="w-12 h-5 text-xs bg-studio-surface border border-studio-border rounded px-1 text-studio-text"
                   />
                   <span className="text-[10px] text-studio-text-dim">s</span>

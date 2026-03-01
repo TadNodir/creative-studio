@@ -3,7 +3,6 @@ import { QrCode, Globe, Phone, Pause } from 'lucide-react';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import type { Scene, SceneTransition } from '@/types/projectSpec';
 
-const SCENE_SLOT_SEC = 4;
 const TRANSITION_SEC = 0.45;
 
 function getSceneTransitionStyle(type: SceneTransition | undefined, progress: number, mode: 'incoming' | 'outgoing') {
@@ -78,29 +77,35 @@ export function PreviewCanvas() {
   const setCurrentTime = useStudioStore((s) => s.setCurrentTime);
 
   const totalDuration = Math.max(1, formatDurationSec || 30);
-  const scenesTimelineDuration = endScreen.enabled
-    ? Math.min(totalDuration, scenes.length * SCENE_SLOT_SEC)
-    : totalDuration;
+  const scenesTimelineDuration = scenes.length > 0 ? scenes[scenes.length - 1]!.endSec : 0;
   const endStartSec = scenesTimelineDuration;
   const sceneAtCurrentTime = (() => {
     if (scenes.length === 0) return undefined;
     const clamped = Math.max(0, Math.min(currentTimeSec, Math.max(0, endStartSec - 0.0001)));
-    const idx = Math.min(scenes.length - 1, Math.floor(clamped / SCENE_SLOT_SEC));
-    return scenes[idx];
+    return scenes.find((s) => clamped >= s.startSec && clamped < s.endSec) ?? scenes[scenes.length - 1];
   })();
   const selectedScene = scenes.find((s) => s.id === selectedSceneId);
   const scene = (isPlaying ? sceneAtCurrentTime : selectedScene) ?? sceneAtCurrentTime ?? selectedScene ?? scenes[0];
   const sceneIdx = Math.max(0, scenes.findIndex((s) => s.id === scene?.id));
-  const transitionWindowStart = SCENE_SLOT_SEC - TRANSITION_SEC;
   const clampedPlayTime = Math.max(0, Math.min(currentTimeSec, Math.max(0, endStartSec - 0.0001)));
-  const activeIdxByTime = Math.min(scenes.length - 1, Math.floor(clampedPlayTime / SCENE_SLOT_SEC));
-  const timeInActiveScene = clampedPlayTime - activeIdxByTime * SCENE_SLOT_SEC;
+  const activeIdxByTime = Math.max(
+    0,
+    scenes.findIndex((s) => clampedPlayTime >= s.startSec && clampedPlayTime < s.endSec),
+  );
+  const activeSceneByTime = scenes[activeIdxByTime];
+  const activeSceneDuration = Math.max(
+    0.01,
+    (activeSceneByTime?.endSec ?? 0) - (activeSceneByTime?.startSec ?? 0),
+  );
+  const transitionWindowSec = Math.min(TRANSITION_SEC, activeSceneDuration * 0.45);
+  const transitionWindowStart = Math.max(0, activeSceneDuration - transitionWindowSec);
+  const timeInActiveScene = activeSceneByTime ? clampedPlayTime - activeSceneByTime.startSec : 0;
   const isTransitionWindow = isPlaying
     && !isEndWindow
     && activeIdxByTime < scenes.length - 1
     && timeInActiveScene >= transitionWindowStart;
   const transitionProgress = isTransitionWindow
-    ? Math.max(0, Math.min(1, (timeInActiveScene - transitionWindowStart) / TRANSITION_SEC))
+    ? Math.max(0, Math.min(1, (timeInActiveScene - transitionWindowStart) / Math.max(0.01, transitionWindowSec)))
     : 0;
   const outgoingScene = isTransitionWindow ? scenes[activeIdxByTime] : scene;
   const incomingScene = isTransitionWindow ? scenes[activeIdxByTime + 1] : undefined;

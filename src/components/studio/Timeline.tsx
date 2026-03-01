@@ -3,8 +3,6 @@ import { Play, Pause } from 'lucide-react';
 import { useEffect, useRef, useCallback } from 'react';
 import { SectionId } from '@/types/projectSpec';
 
-const SCENE_SLOT_SEC = 4;
-
 const TRACK_SECTION_MAP: { label: string; trackKey: 'bottomBanner' | 'qrCode' | 'music' | 'voice'; color: string; sectionId: SectionId }[] = [
   { label: 'BOTTOM BANNER', trackKey: 'bottomBanner', color: 'bg-track-banner', sectionId: 'banner' },
   { label: 'QR CODE', trackKey: 'qrCode', color: 'bg-track-qr', sectionId: 'qr' },
@@ -29,16 +27,13 @@ export function Timeline() {
   const totalDuration = Math.max(1, formatDurationSec || 30);
   const timelineRef = useRef<HTMLDivElement>(null);
   const isDragging = useRef(false);
-  const scenesTimelineDuration = tracks.endScreen.enabled
-    ? Math.min(totalDuration, scenes.length * SCENE_SLOT_SEC)
-    : totalDuration;
+  const scenesTimelineDuration = scenes.length > 0 ? scenes[scenes.length - 1]!.endSec : 0;
   const endStartSec = scenesTimelineDuration;
 
   const sceneByTime = useCallback((time: number) => {
     if (scenes.length === 0) return undefined;
     const clamped = Math.max(0, Math.min(time, Math.max(0, endStartSec - 0.0001)));
-    const idx = Math.min(scenes.length - 1, Math.floor(clamped / SCENE_SLOT_SEC));
-    return scenes[idx];
+    return scenes.find((s) => clamped >= s.startSec && clamped < s.endSec) ?? scenes[scenes.length - 1];
   }, [endStartSec, scenes]);
 
   // Playback logic
@@ -54,12 +49,12 @@ export function Timeline() {
       } else {
         store.setCurrentTime(next);
         // Update selected scene based on time
-        const endStart = store.spec.tracks.endScreen.enabled
-          ? Math.min(total, store.spec.scenes.length * SCENE_SLOT_SEC)
-          : total;
+        const endStart = store.spec.scenes.length > 0
+          ? store.spec.scenes[store.spec.scenes.length - 1]!.endSec
+          : 0;
         const clamped = Math.max(0, Math.min(next, Math.max(0, endStart - 0.0001)));
-        const idx = Math.min(store.spec.scenes.length - 1, Math.floor(clamped / SCENE_SLOT_SEC));
-        const scene = store.spec.scenes[idx];
+        const scene = store.spec.scenes.find((s) => clamped >= s.startSec && clamped < s.endSec)
+          ?? store.spec.scenes[store.spec.scenes.length - 1];
         if (scene && scene.id !== store.ui.selectedSceneId) {
           store.setSelectedScene(scene.id);
         }
@@ -103,12 +98,12 @@ export function Timeline() {
       setCurrentTime(t);
       const store = useStudioStore.getState();
       const total = Math.max(1, store.spec.format.durationSec || 30);
-      const endStart = store.spec.tracks.endScreen.enabled
-        ? Math.min(total, store.spec.scenes.length * SCENE_SLOT_SEC)
-        : total;
+      const endStart = store.spec.scenes.length > 0
+        ? store.spec.scenes[store.spec.scenes.length - 1]!.endSec
+        : 0;
       const clamped = Math.max(0, Math.min(t, Math.max(0, endStart - 0.0001)));
-      const idx = Math.min(store.spec.scenes.length - 1, Math.floor(clamped / SCENE_SLOT_SEC));
-      const scene = store.spec.scenes[idx] || store.spec.scenes[store.spec.scenes.length - 1];
+      const scene = store.spec.scenes.find((s) => clamped >= s.startSec && clamped < s.endSec)
+        || store.spec.scenes[store.spec.scenes.length - 1];
       if (scene) setSelectedScene(scene.id);
     };
     const handleMouseUp = () => {
@@ -124,9 +119,6 @@ export function Timeline() {
 
   const playheadPercent = totalDuration > 0 ? (currentTimeSec / totalDuration) * 100 : 0;
   const isEndWindow = tracks.endScreen.enabled && currentTimeSec >= endStartSec;
-  const sceneThumbWidthPercent = scenes.length > 0
-    ? ((scenesTimelineDuration / totalDuration) * 100) / scenes.length
-    : 0;
   const endThumbWidthPercent = tracks.endScreen.enabled ? ((totalDuration - scenesTimelineDuration) / totalDuration) * 100 : 0;
   const activeSceneAtTime = sceneByTime(currentTimeSec);
 
@@ -183,7 +175,7 @@ export function Timeline() {
                   className={`h-10 md:h-[52px] rounded cursor-pointer overflow-hidden border-2 transition-colors ${
                     active ? 'border-studio-border-active' : 'border-transparent hover:border-studio-border'
                   }`}
-                  style={{ width: `${sceneThumbWidthPercent}%` }}
+                  style={{ width: `${Math.max(0, ((scene.endSec - scene.startSec) / totalDuration) * 100)}%` }}
                 >
                   {scene.imageUrl ? (
                     <img src={scene.imageUrl} className="w-full h-full object-cover" />
