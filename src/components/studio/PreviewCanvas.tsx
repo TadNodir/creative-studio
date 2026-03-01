@@ -1,5 +1,5 @@
 import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
-import { QrCode, Globe, Phone, Pause } from 'lucide-react';
+import { Globe, Phone, Pause } from 'lucide-react';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import type { Scene, SceneTransition } from '@/types/projectSpec';
 
@@ -61,6 +61,11 @@ function SceneVisual({
   );
 }
 
+function buildQrImageUrl(targetUrl: string): string {
+  const data = encodeURIComponent(targetUrl.trim() || 'https://example.com');
+  return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=0&format=png&data=${data}`;
+}
+
 export function PreviewCanvas() {
   const scenes = useStudioStore((s) => s.spec.scenes);
   const formatDurationSec = useStudioStore((s) => s.spec.format.durationSec);
@@ -120,6 +125,7 @@ export function PreviewCanvas() {
   const showEndOverlay = endScreen.enabled && (selectedSection === 'end' || isEndWindow);
   const showBannerOverlay = selectedSection !== 'end' && !isEndWindow;
   const showQR = qr.enabled;
+  const qrImageUrl = buildQrImageUrl(qr.targetUrl);
 
   const handlePlayToggle = () => {
     if (isPlaying) {
@@ -255,8 +261,8 @@ export function PreviewCanvas() {
 
         {/* QR code overlay */}
         {showQR && (
-          <div className="absolute top-3 right-3 w-16 h-16 bg-white rounded-lg flex items-center justify-center shadow-lg">
-            <QrCode className="w-10 h-10 text-black" />
+          <div className="absolute top-3 right-3 w-14 h-14 bg-white rounded-md p-1 shadow-lg">
+            <img src={qrImageUrl} alt="QR code" className="w-full h-full object-contain" />
           </div>
         )}
 
