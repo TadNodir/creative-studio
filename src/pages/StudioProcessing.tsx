@@ -7,6 +7,7 @@ import { Loader2 } from 'lucide-react';
 const STATUS_TEXTS = [
   'Fetching business information...',
   'Selecting best photos for your timeline...',
+  'Generating professional script and voiceover...',
   'Preparing preview render in background...',
   'Applying brand details and layout polish...',
   'Finalizing your project...',
@@ -52,15 +53,22 @@ export default function StudioProcessing() {
         setStatus('Queueing preview render...');
         queueExport(projectId, 'preview').catch(() => undefined);
 
-        setStatus('Optimizing scenes and assets...');
+        setStatus('Optimizing scenes, images, and voiceover...');
         const enrichStartedAt = Date.now();
-        const enrichTimeoutMs = 15_000;
+        const enrichTimeoutMs = 45_000;
         while (Date.now() - enrichStartedAt < enrichTimeoutMs) {
           const generation = await getProjectGenerationStatus(projectId);
-          if (generation.generationStatus === 'ready') {
+          const voiceReady = generation.voiceReady ?? false;
+          const imagesReady = generation.imagesReady ?? false;
+          if (generation.generationStatus === 'ready' && voiceReady && imagesReady) {
             break;
           }
           await delay(1200);
+        }
+
+        const finalGeneration = await getProjectGenerationStatus(projectId);
+        if (!(finalGeneration.voiceReady && finalGeneration.imagesReady)) {
+          throw new Error('Generation is still preparing real images or voiceover. Please retry in a moment.');
         }
 
         setStatus('Syncing final project state...');

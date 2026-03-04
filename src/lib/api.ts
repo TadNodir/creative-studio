@@ -41,6 +41,8 @@ export type RenderStatusResponse = { status: 'queued' | 'running' | 'done' | 'fa
 export type ProjectGenerationStatusResponse = {
   generationStatus: 'draft' | 'enriching' | 'ready';
   lastUpdatedAt: string;
+  voiceReady?: boolean;
+  imagesReady?: boolean;
 };
 export type ProjectAsset = ProjectResponse['assets'][number];
 export type ProjectRender = ProjectResponse['renders'][number];
