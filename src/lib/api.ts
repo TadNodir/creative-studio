@@ -38,6 +38,10 @@ type ProjectResponse = {
 type ExportResponse = { renderJobId: string };
 export type RenderKind = 'preview' | 'final';
 export type RenderStatusResponse = { status: 'queued' | 'running' | 'done' | 'failed'; outputUrl?: string; error?: string };
+export type ProjectGenerationStatusResponse = {
+  generationStatus: 'draft' | 'enriching' | 'ready';
+  lastUpdatedAt: string;
+};
 export type ProjectAsset = ProjectResponse['assets'][number];
 export type ProjectRender = ProjectResponse['renders'][number];
 export type RegenerateVoiceoverResponse = {
@@ -120,6 +124,10 @@ export async function suggestBusinessCandidates(query: string): Promise<Business
 
 export async function getProject(projectId: string): Promise<ProjectResponse> {
   return apiFetch<ProjectResponse>(`/api/projects/${encodeURIComponent(projectId)}`);
+}
+
+export async function getProjectGenerationStatus(projectId: string): Promise<ProjectGenerationStatusResponse> {
+  return apiFetch<ProjectGenerationStatusResponse>(`/api/projects/${encodeURIComponent(projectId)}/status`);
 }
 
 export async function uploadProjectAsset(

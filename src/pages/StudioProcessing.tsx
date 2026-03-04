@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { getProject, getRenderStatus, queueExport, regenerateProjectVoiceover } from '@/lib/api';
+import { getProject, getProjectGenerationStatus, queueExport } from '@/lib/api';
 import { useStudioStore } from '@/store/useStudioStore';
 import { Loader2 } from 'lucide-react';
 
 const STATUS_TEXTS = [
   'Fetching business information...',
-  'Generating professional voiceover script...',
-  'Synthesizing voiceover audio...',
-  'Rendering timeline video with audio...',
+  'Selecting best photos for your timeline...',
+  'Preparing preview render in background...',
+  'Applying brand details and layout polish...',
   'Finalizing your project...',
 ];
 
@@ -49,23 +49,18 @@ export default function StudioProcessing() {
         const initial = await getProject(projectId);
         setSpec(initial.spec);
 
-        setStatus('Generating AI script and voiceover...');
-        await regenerateProjectVoiceover(projectId, { generateScript: true });
-
         setStatus('Queueing preview render...');
-        const { renderJobId } = await queueExport(projectId, 'preview');
+        queueExport(projectId, 'preview').catch(() => undefined);
 
-        setStatus('Rendering video with timeline and voiceover...');
-        const startedAt = Date.now();
-        while (Date.now() - startedAt < 7 * 60_000) {
-          const render = await getRenderStatus(renderJobId);
-          if (render.status === 'done') {
+        setStatus('Optimizing scenes and assets...');
+        const enrichStartedAt = Date.now();
+        const enrichTimeoutMs = 15_000;
+        while (Date.now() - enrichStartedAt < enrichTimeoutMs) {
+          const generation = await getProjectGenerationStatus(projectId);
+          if (generation.generationStatus === 'ready') {
             break;
           }
-          if (render.status === 'failed') {
-            throw new Error(render.error || 'Render failed');
-          }
-          await delay(2500);
+          await delay(1200);
         }
 
         setStatus('Syncing final project state...');
