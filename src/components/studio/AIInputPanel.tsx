@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStudioStore } from '@/store/useStudioStore';
-import { BusinessCandidate, generateBusinessCandidatesOrProject, generateCreativeFromBusinessPlaceId, generateCreativeFromUrl, suggestBusinessCandidates } from '@/lib/api';
+import {
+  BusinessCandidate,
+  generateBusinessCandidatesOrProject,
+  generateCreativeFromBusinessPlaceId,
+  generateCreativeFromUrl,
+  isValidWebsiteUrl,
+  normalizeUrlInput,
+  preflightWebsiteUrl,
+  suggestBusinessCandidates,
+} from '@/lib/api';
 import { toast } from 'sonner';
 import { Loader2 } from 'lucide-react';
 import { ProjectSpec } from '@/types/projectSpec';
@@ -15,6 +24,10 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   const [businessCandidates, setBusinessCandidates] = useState<BusinessCandidate[]>([]);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
+  const urlInput = value.trim();
+  const isUrlMode = inputType === 'url';
+  const urlInvalid = isUrlMode && urlInput.length > 0 && !isValidWebsiteUrl(urlInput);
+  const generateDisabled = loading || (isUrlMode ? urlInput.length === 0 || urlInvalid : value.trim().length === 0);
 
   const applyGeneratedProject = (result: { projectId: string; spec: ProjectSpec }) => {
     setSpec(result.spec);
@@ -76,7 +89,15 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
     setLoading(true);
     try {
       if (inputType === 'url') {
-        const result = await generateCreativeFromUrl(value);
+        if (!isValidWebsiteUrl(value)) {
+          throw new Error('Please enter a valid website URL (example: https://example.com)');
+        }
+        const normalized = normalizeUrlInput(value);
+        const preflight = await preflightWebsiteUrl(normalized);
+        if (!preflight.reachable) {
+          throw new Error(`URL is not reachable (status ${preflight.statusCode})`);
+        }
+        const result = await generateCreativeFromUrl(preflight.normalizedUrl);
         setBusinessCandidates([]);
         setSelectedPlaceId(null);
         applyGeneratedProject(result);
@@ -157,6 +178,9 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
           }}
           className="w-full h-10 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text placeholder:text-studio-text-dim"
         />
+        {isUrlMode && urlInvalid && (
+          <p className="text-[11px] text-red-400">Enter a valid URL, for example `https://example.com`.</p>
+        )}
 
         {inputType === 'business' && (suggesting || businessCandidates.length > 0) && (
           <div className="rounded border border-studio-border bg-studio-bg max-h-48 overflow-y-auto">
@@ -186,7 +210,7 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
 
         <button
           onClick={handleGenerate}
-          disabled={loading}
+          disabled={generateDisabled}
           className="w-full py-2.5 text-sm rounded bg-studio-cta hover:bg-studio-cta-hover text-studio-text font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
         >
           {loading && <Loader2 className="w-4 h-4 animate-spin" />}

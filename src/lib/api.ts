@@ -4,6 +4,13 @@ type GenerateUrlResponse = {
   projectId: string;
   spec: ProjectSpec;
 };
+type UrlPreflightResponse = {
+  normalizedUrl: string;
+  reachable: boolean;
+  statusCode: number;
+  contentType: string;
+  finalUrl: string;
+};
 
 type GenerateBusinessResponse =
   | { projectId: string; spec: ProjectSpec; candidates?: never }
@@ -69,6 +76,34 @@ export function setCurrentProjectId(projectId: string) {
 export function getCurrentProjectId(): string | null {
   if (typeof window === 'undefined') return null;
   return window.localStorage.getItem(PROJECT_ID_STORAGE_KEY);
+}
+
+export function normalizeUrlInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+export function isValidWebsiteUrl(raw: string): boolean {
+  try {
+    const normalized = normalizeUrlInput(raw);
+    const parsed = new URL(normalized);
+    if (!(parsed.protocol === 'http:' || parsed.protocol === 'https:')) return false;
+    if (!parsed.hostname) return false;
+    if (/\s/.test(parsed.hostname)) return false;
+    // Keep input strict for public websites.
+    if (!parsed.hostname.includes('.')) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function preflightWebsiteUrl(url: string): Promise<UrlPreflightResponse> {
+  return apiFetch<UrlPreflightResponse>('/api/url/preflight', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+  });
 }
 
 export async function generateCreativeFromUrl(url: string): Promise<{ projectId: string; spec: ProjectSpec }> {

@@ -1,6 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BusinessCandidate, generateBusinessCandidatesOrProject, generateCreativeFromBusinessPlaceId, generateCreativeFromUrl, suggestBusinessCandidates } from '@/lib/api';
+import {
+  BusinessCandidate,
+  generateBusinessCandidatesOrProject,
+  generateCreativeFromBusinessPlaceId,
+  generateCreativeFromUrl,
+  isValidWebsiteUrl,
+  normalizeUrlInput,
+  preflightWebsiteUrl,
+  suggestBusinessCandidates,
+} from '@/lib/api';
 import { useStudioStore } from '@/store/useStudioStore';
 import { ProjectSpec } from '@/types/projectSpec';
 import { toast } from 'sonner';
@@ -15,6 +24,10 @@ const StudioPage = () => {
   const [businessCandidates, setBusinessCandidates] = useState<BusinessCandidate[]>([]);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
+  const urlInput = value.trim();
+  const isUrlMode = inputType === 'url';
+  const urlInvalid = isUrlMode && urlInput.length > 0 && !isValidWebsiteUrl(urlInput);
+  const generateDisabled = loading || (isUrlMode ? urlInput.length === 0 || urlInvalid : value.trim().length === 0);
 
   const completeGeneratedProject = (result: { projectId: string; spec: ProjectSpec }) => {
     setSpec(result.spec);
@@ -72,7 +85,15 @@ const StudioPage = () => {
     setLoading(true);
     try {
       if (inputType === 'url') {
-        const result = await generateCreativeFromUrl(value);
+        if (!isValidWebsiteUrl(value)) {
+          throw new Error('Please enter a valid website URL (example: https://example.com)');
+        }
+        const normalized = normalizeUrlInput(value);
+        const preflight = await preflightWebsiteUrl(normalized);
+        if (!preflight.reachable) {
+          throw new Error(`URL is not reachable (status ${preflight.statusCode})`);
+        }
+        const result = await generateCreativeFromUrl(preflight.normalizedUrl);
         setBusinessCandidates([]);
         setSelectedPlaceId(null);
         completeGeneratedProject(result);
@@ -172,6 +193,9 @@ const StudioPage = () => {
           className="w-full h-12 pl-10 pr-4 rounded-lg bg-white text-gray-900 text-sm placeholder:text-gray-400 shadow-lg border-0 focus:outline-none focus:ring-2 focus:ring-studio-accent"
         />
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-0.5 bg-studio-accent rounded-full" />
+        {isUrlMode && urlInvalid && (
+          <p className="mt-2 text-xs text-red-400">Enter a valid URL, for example `https://example.com`.</p>
+        )}
 
         {inputType === 'business' && (suggesting || businessCandidates.length > 0) && (
           <div className="absolute top-[calc(100%+8px)] left-0 right-0 z-20 rounded-xl border border-studio-border bg-studio-bg shadow-xl max-h-64 overflow-y-auto">
@@ -202,7 +226,7 @@ const StudioPage = () => {
 
       <button
         onClick={handleGenerate}
-        disabled={loading}
+        disabled={generateDisabled}
         className="px-8 py-3 rounded-lg bg-studio-cta hover:bg-studio-cta-hover text-white font-semibold transition-colors disabled:opacity-50 flex items-center gap-2 mb-10"
       >
         {loading && <Loader2 className="w-4 h-4 animate-spin" />}
