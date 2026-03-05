@@ -55,20 +55,21 @@ export default function StudioProcessing() {
 
         setStatus('Optimizing scenes, images, and voiceover...');
         const enrichStartedAt = Date.now();
-        const enrichTimeoutMs = 45_000;
+        const enrichTimeoutMs = 20_000;
+        let metStrictReady = false;
         while (Date.now() - enrichStartedAt < enrichTimeoutMs) {
           const generation = await getProjectGenerationStatus(projectId);
           const voiceReady = generation.voiceReady ?? false;
           const imagesReady = generation.imagesReady ?? false;
           if (generation.generationStatus === 'ready' && voiceReady && imagesReady) {
+            metStrictReady = true;
             break;
           }
           await delay(1200);
         }
 
-        const finalGeneration = await getProjectGenerationStatus(projectId);
-        if (!(finalGeneration.voiceReady && finalGeneration.imagesReady)) {
-          throw new Error('Generation is still preparing real images or voiceover. Please retry in a moment.');
+        if (!metStrictReady) {
+          setStatus('Opening editor while remaining assets finish in background...');
         }
 
         setStatus('Syncing final project state...');
