@@ -2,14 +2,12 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStudioStore } from '@/store/useStudioStore';
 import {
-  canBypassUrlPreflight,
   BusinessCandidate,
   generateBusinessCandidatesOrProject,
   generateCreativeFromBusinessPlaceId,
   generateCreativeFromUrl,
   isValidWebsiteUrl,
   normalizeUrlInput,
-  preflightWebsiteUrl,
   suggestBusinessCandidates,
 } from '@/lib/api';
 import { toast } from 'sonner';
@@ -94,19 +92,7 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
           throw new Error('Please enter a valid website URL (example: https://example.com)');
         }
         const normalized = normalizeUrlInput(value);
-        let generationUrl = normalized;
-        try {
-          const preflight = await preflightWebsiteUrl(normalized);
-          generationUrl = preflight.normalizedUrl || normalized;
-          if (!preflight.reachable) {
-            // Best-effort preflight only. Do not show transient upstream status noise to users.
-          }
-        } catch (preflightError) {
-          if (!canBypassUrlPreflight(preflightError)) {
-            throw preflightError;
-          }
-        }
-        const result = await generateCreativeFromUrl(generationUrl);
+        const result = await generateCreativeFromUrl(normalized);
         setBusinessCandidates([]);
         setSelectedPlaceId(null);
         applyGeneratedProject(result);
