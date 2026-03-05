@@ -99,13 +99,12 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
           const preflight = await preflightWebsiteUrl(normalized);
           generationUrl = preflight.normalizedUrl || normalized;
           if (!preflight.reachable) {
-            toast.warning(`Website preflight returned ${preflight.statusCode}. Proceeding anyway...`);
+            // Best-effort preflight only. Do not show transient upstream status noise to users.
           }
         } catch (preflightError) {
           if (!canBypassUrlPreflight(preflightError)) {
             throw preflightError;
           }
-          toast.warning('Website preflight was inconclusive. Proceeding with generation...');
         }
         const result = await generateCreativeFromUrl(generationUrl);
         setBusinessCandidates([]);
