@@ -17,16 +17,14 @@ import { ProjectSpec } from '@/types/projectSpec';
 export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   const setSpec = useStudioStore((s) => s.setSpec);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [inputType, setInputType] = useState<'url' | 'business'>('url');
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
   const [businessCandidates, setBusinessCandidates] = useState<BusinessCandidate[]>([]);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const urlInput = value.trim();
-  const isUrlMode = inputType === 'url';
-  const urlInvalid = isUrlMode && urlInput.length > 0 && !isValidWebsiteUrl(urlInput);
-  const generateDisabled = loading || (isUrlMode ? urlInput.length === 0 || urlInvalid : value.trim().length === 0);
+  const isUrlInput = urlInput.length > 0 && isValidWebsiteUrl(urlInput);
+  const generateDisabled = loading || value.trim().length === 0;
 
   const applyGeneratedProject = (result: { projectId: string; spec: ProjectSpec }) => {
     setSpec(result.spec);
@@ -40,19 +38,13 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
   };
 
   useEffect(() => {
-    if (inputType !== 'business') {
-      setBusinessCandidates([]);
-      setSelectedPlaceId(null);
-      setSuggesting(false);
-      return;
-    }
     if (loading) {
       setBusinessCandidates([]);
       setSuggesting(false);
       return;
     }
     const query = value.trim();
-    if (query.length < 2) {
+    if (query.length < 2 || isValidWebsiteUrl(query)) {
       setBusinessCandidates([]);
       setSelectedPlaceId(null);
       setSuggesting(false);
@@ -81,16 +73,13 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [inputType, value, loading]);
+  }, [value, loading]);
 
   const handleGenerate = async () => {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
     setLoading(true);
     try {
-      if (inputType === 'url') {
-        if (!isValidWebsiteUrl(value)) {
-          throw new Error('Please enter a valid website URL (example: https://example.com)');
-        }
+      if (isValidWebsiteUrl(value)) {
         const normalized = normalizeUrlInput(value);
         const result = await generateCreativeFromUrl(normalized);
         setBusinessCandidates([]);
@@ -147,25 +136,9 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
       <h2 className="text-base font-semibold text-studio-text px-4 pt-4 pb-2">AI Input Settings</h2>
       <div className="border-b border-studio-border mx-4 mb-4" />
       <div className="px-4 space-y-4">
-        <div className="flex gap-2">
-          {(['url', 'business'] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setInputType(t)}
-              className={`flex-1 py-2 text-xs rounded font-medium transition-colors ${
-                inputType === t
-                  ? 'bg-studio-accent text-studio-text'
-                  : 'bg-studio-surface text-studio-text-muted hover:bg-studio-surface-hover'
-              }`}
-            >
-              {t === 'url' ? 'Any website URL' : 'Business place'}
-            </button>
-          ))}
-        </div>
-
         <input
           type="text"
-          placeholder={inputType === 'url' ? 'Enter your URL...' : 'Enter business name...'}
+          placeholder="Enter your website URL or business name"
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
@@ -173,11 +146,11 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
           }}
           className="w-full h-10 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text placeholder:text-studio-text-dim"
         />
-        {isUrlMode && urlInvalid && (
-          <p className="text-[11px] text-red-400">Enter a valid URL, for example `https://example.com`.</p>
+        {!isUrlInput && urlInput.length > 0 && /\.(com|net|org|io|co|de|ai|app|dev|shop|store)(\/|$)/i.test(urlInput) && (
+          <p className="text-[11px] text-studio-text-muted">Tip: use full URL format like `https://example.com` for website mode.</p>
         )}
 
-        {inputType === 'business' && (suggesting || businessCandidates.length > 0) && (
+        {!isUrlInput && (suggesting || businessCandidates.length > 0) && (
           <div className="rounded border border-studio-border bg-studio-bg max-h-48 overflow-y-auto">
             <div className="px-2 py-1.5 text-[10px] uppercase tracking-[0.15em] text-studio-text-dim border-b border-studio-border">
               {suggesting ? 'Searching places...' : `${businessCandidates.length} suggestion${businessCandidates.length === 1 ? '' : 's'}`}
@@ -212,7 +185,7 @@ export function AIInputPanel({ onGenerate }: { onGenerate?: () => void }) {
           Generate a creative
         </button>
 
-        {inputType === 'business' && selectedPlaceId && (
+        {!isUrlInput && selectedPlaceId && (
           <p className="text-[11px] text-studio-text-muted">Generating timeline from selected business...</p>
         )}
       </div>

@@ -17,16 +17,14 @@ import { Search, CheckCircle, Loader2 } from 'lucide-react';
 const StudioPage = () => {
   const navigate = useNavigate();
   const setSpec = useStudioStore((s) => s.setSpec);
-  const [inputType, setInputType] = useState<'url' | 'business'>('url');
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
   const [businessCandidates, setBusinessCandidates] = useState<BusinessCandidate[]>([]);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const urlInput = value.trim();
-  const isUrlMode = inputType === 'url';
-  const urlInvalid = isUrlMode && urlInput.length > 0 && !isValidWebsiteUrl(urlInput);
-  const generateDisabled = loading || (isUrlMode ? urlInput.length === 0 || urlInvalid : value.trim().length === 0);
+  const isUrlInput = urlInput.length > 0 && isValidWebsiteUrl(urlInput);
+  const generateDisabled = loading || value.trim().length === 0;
 
   const completeGeneratedProject = (result: { projectId: string; spec: ProjectSpec }) => {
     setSpec(result.spec);
@@ -35,19 +33,13 @@ const StudioPage = () => {
   };
 
   useEffect(() => {
-    if (inputType !== 'business') {
-      setBusinessCandidates([]);
-      setSelectedPlaceId(null);
-      setSuggesting(false);
-      return;
-    }
     if (loading) {
       setBusinessCandidates([]);
       setSuggesting(false);
       return;
     }
     const query = value.trim();
-    if (query.length < 2) {
+    if (query.length < 2 || isValidWebsiteUrl(query)) {
       setBusinessCandidates([]);
       setSelectedPlaceId(null);
       setSuggesting(false);
@@ -77,16 +69,13 @@ const StudioPage = () => {
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [inputType, value, loading]);
+  }, [value, loading]);
 
   const handleGenerate = async () => {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
     setLoading(true);
     try {
-      if (inputType === 'url') {
-        if (!isValidWebsiteUrl(value)) {
-          throw new Error('Please enter a valid website URL (example: https://example.com)');
-        }
+      if (isValidWebsiteUrl(value)) {
         const normalized = normalizeUrlInput(value);
         const result = await generateCreativeFromUrl(normalized);
         setBusinessCandidates([]);
@@ -156,23 +145,6 @@ const StudioPage = () => {
         Type your business name or URL, and we'll turn it into a TV ad—instantly.
       </p>
 
-      {/* Input type toggle */}
-      <div className="flex gap-2 mb-4">
-        {(['url', 'business'] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => setInputType(t)}
-            className={`px-4 py-1.5 text-xs rounded-full font-medium transition-colors ${
-              inputType === t
-                ? 'bg-studio-accent text-white'
-                : 'bg-studio-surface text-studio-text-muted hover:bg-studio-surface-hover'
-            }`}
-          >
-            {t === 'url' ? 'Any website URL' : 'Business place'}
-          </button>
-        ))}
-      </div>
-
       {/* Search input */}
       <div className="relative w-full max-w-xl mb-8">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-studio-text-dim" />
@@ -184,15 +156,15 @@ const StudioPage = () => {
             setSelectedPlaceId(null);
           }}
           onKeyDown={(e) => e.key === 'Enter' && handleGenerate()}
-          placeholder={inputType === 'url' ? 'Enter your url or your business name (Google Maps)' : 'Enter your business name...'}
+          placeholder="Enter your website URL or business name"
           className="w-full h-12 pl-10 pr-4 rounded-lg bg-white text-gray-900 text-sm placeholder:text-gray-400 shadow-lg border-0 focus:outline-none focus:ring-2 focus:ring-studio-accent"
         />
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-0.5 bg-studio-accent rounded-full" />
-        {isUrlMode && urlInvalid && (
-          <p className="mt-2 text-xs text-red-400">Enter a valid URL, for example `https://example.com`.</p>
+        {!isUrlInput && urlInput.length > 0 && /\.(com|net|org|io|co|de|ai|app|dev|shop|store)(\/|$)/i.test(urlInput) && (
+          <p className="mt-2 text-xs text-studio-text-muted">Tip: use full URL format like `https://example.com` for website mode.</p>
         )}
 
-        {inputType === 'business' && (suggesting || businessCandidates.length > 0) && (
+        {!isUrlInput && (suggesting || businessCandidates.length > 0) && (
           <div className="absolute top-[calc(100%+8px)] left-0 right-0 z-20 rounded-xl border border-studio-border bg-studio-bg shadow-xl max-h-64 overflow-y-auto">
             <div className="px-3 py-2 text-[11px] uppercase tracking-[0.15em] text-studio-text-dim border-b border-studio-border">
               {suggesting ? 'Searching places...' : `${businessCandidates.length} suggestion${businessCandidates.length === 1 ? '' : 's'}`}
@@ -228,7 +200,7 @@ const StudioPage = () => {
         Generate a creative
       </button>
 
-      {inputType === 'business' && selectedPlaceId && (
+      {!isUrlInput && selectedPlaceId && (
         <p className="text-xs text-studio-text-muted mb-8">Generating timeline from selected business...</p>
       )}
 
