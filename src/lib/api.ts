@@ -106,6 +106,21 @@ export async function preflightWebsiteUrl(url: string): Promise<UrlPreflightResp
   });
 }
 
+export function canBypassUrlPreflight(error: unknown): boolean {
+  const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  return (
+    message.includes('timeout') ||
+    message.includes('status 401') ||
+    message.includes('status 403') ||
+    message.includes('status 405') ||
+    message.includes('status 429') ||
+    message.includes('status 500') ||
+    message.includes('status 502') ||
+    message.includes('status 503') ||
+    message.includes('status 504')
+  );
+}
+
 export async function generateCreativeFromUrl(url: string): Promise<{ projectId: string; spec: ProjectSpec }> {
   const data = await apiFetch<GenerateUrlResponse>('/api/projects/generate/url', {
     method: 'POST',

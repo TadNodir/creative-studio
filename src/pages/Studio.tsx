@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  canBypassUrlPreflight,
   BusinessCandidate,
   generateBusinessCandidatesOrProject,
   generateCreativeFromBusinessPlaceId,
@@ -89,11 +90,20 @@ const StudioPage = () => {
           throw new Error('Please enter a valid website URL (example: https://example.com)');
         }
         const normalized = normalizeUrlInput(value);
-        const preflight = await preflightWebsiteUrl(normalized);
-        if (!preflight.reachable) {
-          throw new Error(`URL is not reachable (status ${preflight.statusCode})`);
+        let generationUrl = normalized;
+        try {
+          const preflight = await preflightWebsiteUrl(normalized);
+          generationUrl = preflight.normalizedUrl || normalized;
+          if (!preflight.reachable) {
+            toast.warning(`Website preflight returned ${preflight.statusCode}. Proceeding anyway...`);
+          }
+        } catch (preflightError) {
+          if (!canBypassUrlPreflight(preflightError)) {
+            throw preflightError;
+          }
+          toast.warning('Website preflight was inconclusive. Proceeding with generation...');
         }
-        const result = await generateCreativeFromUrl(preflight.normalizedUrl);
+        const result = await generateCreativeFromUrl(generationUrl);
         setBusinessCandidates([]);
         setSelectedPlaceId(null);
         completeGeneratedProject(result);
