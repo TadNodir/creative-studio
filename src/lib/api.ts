@@ -108,6 +108,9 @@ export async function preflightWebsiteUrl(url: string): Promise<UrlPreflightResp
 
 export function canBypassUrlPreflight(error: unknown): boolean {
   const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  if (/http\s+5\d\d/.test(message)) return true;
+  if (/http\s+40(1|3|5)/.test(message)) return true;
+  if (message.includes('request failed (400)') && message.includes('http 5')) return true;
   return (
     message.includes('timeout') ||
     message.includes('status 401') ||
