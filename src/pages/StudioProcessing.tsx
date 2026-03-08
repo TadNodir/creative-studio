@@ -89,7 +89,7 @@ export default function StudioProcessing() {
   return (
     <div className="dark min-h-screen bg-studio-bg flex items-center justify-center px-4">
       <div className="w-full max-w-2xl border border-studio-border rounded-2xl bg-studio-surface/40 p-8 md:p-10">
-        <p className="text-xs font-bold tracking-[0.3em] uppercase text-studio-accent mb-4">Vibe Studio</p>
+        <p className="text-xs font-bold tracking-[0.3em] uppercase text-studio-accent mb-4">TADNAR creative studio</p>
         <h1 className="text-2xl md:text-4xl font-bold text-studio-text mb-4">Building your creative...</h1>
         <p className="text-sm md:text-base text-studio-text-muted mb-6">{status}</p>
         <div className="flex items-center gap-3 mb-6">
