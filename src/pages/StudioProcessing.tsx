@@ -55,7 +55,7 @@ export default function StudioProcessing() {
 
         setStatus('Optimizing scenes, images, and voiceover...');
         const enrichStartedAt = Date.now();
-        const enrichTimeoutMs = 20_000;
+        const enrichTimeoutMs = 120_000;
         let metStrictReady = false;
         while (Date.now() - enrichStartedAt < enrichTimeoutMs) {
           const generation = await getProjectGenerationStatus(projectId);
@@ -69,7 +69,7 @@ export default function StudioProcessing() {
         }
 
         if (!metStrictReady) {
-          setStatus('Opening editor while remaining assets finish in background...');
+          throw new Error('Generation is taking longer than expected. Please retry in a moment.');
         }
 
         setStatus('Syncing final project state...');
