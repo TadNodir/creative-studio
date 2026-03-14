@@ -46,10 +46,13 @@ type ExportResponse = { renderJobId: string };
 export type RenderKind = 'preview' | 'final';
 export type RenderStatusResponse = { status: 'queued' | 'running' | 'done' | 'failed'; outputUrl?: string; error?: string };
 export type ProjectGenerationStatusResponse = {
-  generationStatus: 'draft' | 'enriching' | 'ready';
+  generationStatus: 'draft' | 'enriching' | 'ready' | 'insufficient_assets' | 'failed';
   lastUpdatedAt: string;
   voiceReady?: boolean;
   imagesReady?: boolean;
+  realImageCount?: number;
+  selectedAssetIds?: string[];
+  fallbackUsed?: boolean;
 };
 export type ProjectAsset = ProjectResponse['assets'][number];
 export type ProjectRender = ProjectResponse['renders'][number];

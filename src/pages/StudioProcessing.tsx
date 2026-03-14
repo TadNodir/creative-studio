@@ -57,6 +57,7 @@ export default function StudioProcessing() {
         const enrichStartedAt = Date.now();
         const enrichTimeoutMs = 120_000;
         let metStrictReady = false;
+        let metFallbackReady = false;
         while (Date.now() - enrichStartedAt < enrichTimeoutMs) {
           const generation = await getProjectGenerationStatus(projectId);
           const voiceReady = generation.voiceReady ?? false;
@@ -65,10 +66,16 @@ export default function StudioProcessing() {
             metStrictReady = true;
             break;
           }
+          // URL sources can end as insufficient_assets when upstream image providers block/limit.
+          // In this case we still continue to editor with the current timeline (including placeholders).
+          if (generation.generationStatus === 'insufficient_assets' && voiceReady) {
+            metFallbackReady = true;
+            break;
+          }
           await delay(1200);
         }
 
-        if (!metStrictReady) {
+        if (!metStrictReady && !metFallbackReady) {
           throw new Error('Generation is taking longer than expected. Please retry in a moment.');
         }
 
