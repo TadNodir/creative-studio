@@ -46,11 +46,12 @@ type ExportResponse = { renderJobId: string };
 export type RenderKind = 'preview' | 'final';
 export type RenderStatusResponse = { status: 'queued' | 'running' | 'done' | 'failed'; outputUrl?: string; error?: string };
 export type ProjectGenerationStatusResponse = {
-  generationStatus: 'draft' | 'enriching' | 'ready' | 'insufficient_assets' | 'failed';
+  generationStatus: 'draft' | 'enriching' | 'ready' | 'ready_with_placeholders' | 'insufficient_assets' | 'failed';
   lastUpdatedAt: string;
   voiceReady?: boolean;
   imagesReady?: boolean;
   realImageCount?: number;
+  placeholderCount?: number;
   selectedAssetIds?: string[];
   fallbackUsed?: boolean;
 };

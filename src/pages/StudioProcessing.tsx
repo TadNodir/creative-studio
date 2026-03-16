@@ -66,6 +66,10 @@ export default function StudioProcessing() {
             metStrictReady = true;
             break;
           }
+          if (generation.generationStatus === 'ready_with_placeholders' && voiceReady && imagesReady) {
+            metFallbackReady = true;
+            break;
+          }
           // URL sources can end as insufficient_assets when upstream image providers block/limit.
           // In this case we still continue to editor with the current timeline (including placeholders).
           if (generation.generationStatus === 'insufficient_assets' && voiceReady) {
