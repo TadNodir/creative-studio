@@ -42,7 +42,7 @@ export function createMockSpec(source?: string): ProjectSpec {
         accentColor: '#0066CC',
       },
       qrCode: { enabled: true, targetUrl: 'https://example.com' },
-      music: { enabled: true, category: 'Corporate', trackName: 'Uplifting Dreams', volume: 75 },
+      music: { enabled: true, category: 'Corporate', trackName: 'Corporate', volume: 20 },
       voice: {
         enabled: true,
         voiceId: 'female-warm',

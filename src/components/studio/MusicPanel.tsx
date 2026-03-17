@@ -4,22 +4,11 @@ import { useSearchParams } from 'react-router-dom';
 import { getCurrentProjectId, uploadProjectAsset } from '@/lib/api';
 import { toast } from 'sonner';
 
-const CATEGORIES = ['Acoustic', 'Afrobeat', 'Chill', 'Christmas', 'Corporate', 'Electro', 'Latin', 'Rock'];
-const TRACKS_BY_CAT: Record<string, string[]> = {
-  Acoustic: ['Gentle Morning', 'Campfire Tales', 'Sunny Stroll'],
-  Afrobeat: ['Lagos Nights', 'Savanna Groove', 'Rhythmic Pulse'],
-  Chill: ['Ocean Breeze', 'Lo-Fi Dreams', 'Midnight Rain'],
-  Christmas: ['Jingle Vibes', 'Holiday Spirit', 'Winter Wonderland'],
-  Corporate: ['Uplifting Dreams', 'Success Story', 'Innovation'],
-  Electro: ['Neon Drive', 'Synth Wave', 'Digital Pulse'],
-  Latin: ['Salsa Heat', 'Tropical Flow', 'Fiesta'],
-  Rock: ['Power Riff', 'Highway Run', 'Thunder Roll'],
-};
+const CATEGORIES = ['Acoustic', 'Afrobeats', 'Chill', 'Christmas', 'Corporate', 'Electro', 'Latin', 'Rock'];
 
 export function MusicPanel() {
   const music = useStudioStore((s) => s.spec.tracks.music);
   const update = useStudioStore((s) => s.updateMusic);
-  const tracks = TRACKS_BY_CAT[music.category] || [];
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('projectId') || getCurrentProjectId();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -70,7 +59,7 @@ export function MusicPanel() {
         {music.enabled && (
           <>
             <div>
-              <label className="text-sm font-medium text-studio-text block mb-2">Music Selected</label>
+              <label className="text-sm font-medium text-studio-text block mb-2">Background Music</label>
               <div className="flex items-center gap-2 mb-2">
                 <button
                   onClick={() => fileRef.current?.click()}
@@ -79,39 +68,21 @@ export function MusicPanel() {
                 >
                   {uploading ? 'Uploading...' : 'Upload music'}
                 </button>
-                {music.assetUrl ? <span className="text-xs text-studio-text-muted truncate">Custom track linked</span> : null}
+                {music.assetUrl && music.category === 'Uploaded' ? (
+                  <span className="text-xs text-studio-text-muted truncate">{music.trackName || 'Custom track'}</span>
+                ) : null}
               </div>
-              <select
-                value={music.category}
-                onChange={(e) => {
-                  const cat = e.target.value;
-                  update({ category: cat, trackName: TRACKS_BY_CAT[cat]?.[0] || '', assetUrl: undefined });
-                }}
-                className="w-full h-9 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text appearance-none"
-              >
-                {[...CATEGORIES, ...(music.assetUrl ? ['Uploaded'] : [])].map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="text-sm font-medium text-studio-text block mb-2">Track</label>
-              {music.category === 'Uploaded' ? (
-                <input
-                  type="text"
-                  value={music.trackName}
-                  onChange={(e) => update({ trackName: e.target.value })}
-                  className="w-full h-9 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text"
-                />
-              ) : (
+              {music.category !== 'Uploaded' && (
                 <select
-                  value={music.trackName}
-                  onChange={(e) => update({ trackName: e.target.value })}
+                  value={music.category}
+                  onChange={(e) => {
+                    const cat = e.target.value;
+                    update({ category: cat, trackName: cat, assetUrl: undefined });
+                  }}
                   className="w-full h-9 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text appearance-none"
                 >
-                  {tracks.map((t) => (
-                    <option key={t} value={t}>{t}</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
               )}
