@@ -157,7 +157,7 @@ export default function StudioProcessing() {
         {/* Header status card */}
         <div className="border border-studio-border rounded-2xl bg-studio-surface/40 px-6 py-5 flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-bold tracking-[0.3em] uppercase text-studio-accent mb-1">TADNAR creative studio</p>
+            <img src="/logo.svg" alt="tADnar Creative Studio" className="h-8 mb-2" />
             <h1 className="text-xl md:text-2xl font-bold text-studio-text truncate">Building your creative...</h1>
             <p className="text-sm text-studio-text-muted mt-0.5 truncate">{status}</p>
           </div>

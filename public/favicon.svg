@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Dark background -->
+  <rect width="32" height="32" rx="7" fill="#0D0D14"/>
+
+  <!-- Clapperboard top bar -->
+  <rect x="3" y="3" width="26" height="8" rx="2.5" fill="#8249DF"/>
+
+  <!-- Diagonal stripes clipped to the top bar -->
+  <clipPath id="clip-top">
+    <rect x="3" y="3" width="26" height="8" rx="2.5"/>
+  </clipPath>
+  <g clip-path="url(#clip-top)">
+    <line x1="8"  y1="3" x2="3"  y2="11" stroke="#ffffff" stroke-width="2.5" opacity="0.28"/>
+    <line x1="14" y1="3" x2="9"  y2="11" stroke="#ffffff" stroke-width="2.5" opacity="0.28"/>
+    <line x1="20" y1="3" x2="15" y2="11" stroke="#ffffff" stroke-width="2.5" opacity="0.28"/>
+    <line x1="26" y1="3" x2="21" y2="11" stroke="#ffffff" stroke-width="2.5" opacity="0.28"/>
+    <line x1="32" y1="3" x2="27" y2="11" stroke="#ffffff" stroke-width="2.5" opacity="0.28"/>
+  </g>
+
+  <!-- Clapperboard body -->
+  <rect x="3" y="13" width="26" height="16" rx="2.5" fill="#131325"/>
+
+  <!-- Play triangle -->
+  <polygon points="11,16 11,26 24,21" fill="#8249DF"/>
+</svg>

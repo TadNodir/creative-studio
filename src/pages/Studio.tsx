@@ -130,9 +130,9 @@ const StudioPage = () => {
   return (
     <div className="dark min-h-screen bg-studio-bg flex flex-col items-center justify-center px-4">
       {/* Glow effect */}
-      <div className="w-48 h-1 bg-studio-accent rounded-full mb-2 shadow-[0_0_60px_20px_hsl(var(--studio-glow)/0.4)]" />
+      <div className="w-48 h-1 bg-studio-accent rounded-full mb-6 shadow-[0_0_60px_20px_hsl(var(--studio-glow)/0.4)]" />
 
-      <p className="text-xs font-bold tracking-[0.3em] uppercase text-studio-accent mb-4">TADNAR creative studio</p>
+      <img src="/logo.svg" alt="tADnar Creative Studio" className="h-10 mb-6" />
 
       <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold text-studio-text text-center leading-tight mb-2">
         No Creative? No Problem.

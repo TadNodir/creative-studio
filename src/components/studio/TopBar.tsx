@@ -161,10 +161,8 @@ export function TopBar() {
   return (
     <div className="h-12 flex items-center justify-between px-2 md:px-4 border-b border-studio-border bg-studio-bg">
       <div className="flex items-center gap-2">
-        <div className="w-6 h-6 rounded bg-studio-accent flex items-center justify-center">
-          <span className="text-xs font-bold text-white">V</span>
-        </div>
-        <span className="text-sm font-semibold text-studio-text hidden sm:inline">Studio</span>
+        <img src="/favicon.svg" alt="tADnar" className="w-6 h-6" />
+        <span className="text-sm font-semibold text-studio-text hidden sm:inline">tADnar</span>
       </div>
 
       <div className="flex items-center gap-1.5 md:gap-2">
