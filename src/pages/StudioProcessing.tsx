@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { getProject, getProjectGenerationStatus, queueExport } from '@/lib/api';
 import { useStudioStore } from '@/store/useStudioStore';
-import { Loader2 } from 'lucide-react';
+import { Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 
 const STATUS_TEXTS = [
   'Fetching business information...',
@@ -13,11 +13,30 @@ const STATUS_TEXTS = [
   'Finalizing your project...',
 ];
 
+const TUTORIAL_STEPS = [
+  {
+    src: '/Part1.gif',
+    label: 'Step 1',
+    title: 'Generate Your Video',
+    description: 'Enter your business URL or name and let the studio scrape your content, pick photos, and draft a voiceover script automatically.',
+  },
+  {
+    src: '/Part2.gif',
+    label: 'Step 2',
+    title: 'Edit & Export',
+    description: 'Customise scenes, swap images, tweak the voiceover script, adjust branding colours, and export your finished video in one click.',
+  },
+];
+
+// Auto-advance interval in ms — long enough to watch a GIF loop once
+const SLIDE_INTERVAL_MS = 10_000;
+
 export default function StudioProcessing() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('projectId');
   const setSpec = useStudioStore((s) => s.setSpec);
+
   const [status, setStatus] = useState('Preparing generation pipeline...');
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -25,6 +44,39 @@ export default function StudioProcessing() {
   const [retryNonce, setRetryNonce] = useState(0);
   const hasStartedRef = useRef(false);
 
+  // Tutorial carousel state
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [loadedSlides, setLoadedSlides] = useState<Set<number>>(new Set([0]));
+  const slideTimerRef = useRef<number | null>(null);
+
+  const totalSlides = TUTORIAL_STEPS.length;
+
+  const goTo = (idx: number) => {
+    const next = (idx + totalSlides) % totalSlides;
+    setSlideIndex(next);
+    setLoadedSlides((prev) => new Set([...prev, next]));
+    resetSlideTimer(next);
+  };
+
+  const resetSlideTimer = (currentIdx: number) => {
+    if (slideTimerRef.current !== null) window.clearTimeout(slideTimerRef.current);
+    slideTimerRef.current = window.setTimeout(() => {
+      const next = (currentIdx + 1) % totalSlides;
+      setSlideIndex(next);
+      setLoadedSlides((prev) => new Set([...prev, next]));
+      resetSlideTimer(next);
+    }, SLIDE_INTERVAL_MS);
+  };
+
+  useEffect(() => {
+    resetSlideTimer(0);
+    return () => {
+      if (slideTimerRef.current !== null) window.clearTimeout(slideTimerRef.current);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Rotating status messages
   useEffect(() => {
     const timer = window.setInterval(() => {
       setMessageIndex((prev) => (prev + 1) % STATUS_TEXTS.length);
@@ -34,6 +86,7 @@ export default function StudioProcessing() {
 
   const rotatingText = useMemo(() => STATUS_TEXTS[messageIndex] || STATUS_TEXTS[0], [messageIndex]);
 
+  // Generation polling
   useEffect(() => {
     if (!projectId) {
       navigate('/studio', { replace: true });
@@ -53,7 +106,7 @@ export default function StudioProcessing() {
         setStatus('Queueing preview render...');
         queueExport(projectId, 'preview').catch(() => undefined);
 
-        setStatus('Optimizing scenes, images, and voiceover...');
+        setStatus('Optimising scenes, images, and voiceover...');
         const enrichStartedAt = Date.now();
         const enrichTimeoutMs = 120_000;
         let metStrictReady = false;
@@ -70,8 +123,6 @@ export default function StudioProcessing() {
             metFallbackReady = true;
             break;
           }
-          // URL sources can end as insufficient_assets when upstream image providers block/limit.
-          // In this case we still continue to editor with the current timeline (including placeholders).
           if (generation.generationStatus === 'insufficient_assets' && voiceReady) {
             metFallbackReady = true;
             break;
@@ -97,27 +148,112 @@ export default function StudioProcessing() {
     void run();
   }, [navigate, projectId, retryNonce, setSpec]);
 
+  const currentStep = TUTORIAL_STEPS[slideIndex]!;
+
   return (
-    <div className="dark min-h-screen bg-studio-bg flex items-center justify-center px-4">
-      <div className="w-full max-w-2xl border border-studio-border rounded-2xl bg-studio-surface/40 p-8 md:p-10">
-        <p className="text-xs font-bold tracking-[0.3em] uppercase text-studio-accent mb-4">TADNAR creative studio</p>
-        <h1 className="text-2xl md:text-4xl font-bold text-studio-text mb-4">Building your creative...</h1>
-        <p className="text-sm md:text-base text-studio-text-muted mb-6">{status}</p>
-        <div className="flex items-center gap-3 mb-6">
-          <Loader2 className="w-5 h-5 animate-spin text-studio-accent" />
-          <span className="text-sm text-studio-text-muted">{rotatingText}</span>
+    <div className="dark min-h-screen bg-studio-bg flex items-center justify-center px-4 py-8">
+      <div className="w-full max-w-5xl flex flex-col gap-6">
+
+        {/* Header status card */}
+        <div className="border border-studio-border rounded-2xl bg-studio-surface/40 px-6 py-5 flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-bold tracking-[0.3em] uppercase text-studio-accent mb-1">TADNAR creative studio</p>
+            <h1 className="text-xl md:text-2xl font-bold text-studio-text truncate">Building your creative...</h1>
+            <p className="text-sm text-studio-text-muted mt-0.5 truncate">{status}</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Loader2 className="w-4 h-4 animate-spin text-studio-accent" />
+            <span className="text-sm text-studio-text-muted">{rotatingText}</span>
+          </div>
         </div>
 
+        {/* Tutorial GIF carousel */}
+        <div className="border border-studio-border rounded-2xl bg-studio-surface/40 overflow-hidden">
+          {/* Section label */}
+          <div className="px-6 pt-5 pb-3 flex items-center justify-between">
+            <div>
+              <p className="text-xs font-bold tracking-[0.25em] uppercase text-studio-accent">While you wait</p>
+              <h2 className="text-base font-semibold text-studio-text mt-0.5">How to use the platform</h2>
+            </div>
+            {/* Dot indicators */}
+            <div className="flex items-center gap-2">
+              {TUTORIAL_STEPS.map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => goTo(i)}
+                  aria-label={`Go to step ${i + 1}`}
+                  className={`w-2 h-2 rounded-full transition-all duration-300 ${
+                    i === slideIndex
+                      ? 'bg-studio-accent w-5'
+                      : 'bg-studio-border hover:bg-studio-text-muted'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* GIF display */}
+          <div className="relative mx-6 mb-3 rounded-xl overflow-hidden bg-black aspect-video">
+            {TUTORIAL_STEPS.map((step, i) => (
+              <div
+                key={i}
+                className={`absolute inset-0 transition-opacity duration-500 ${
+                  i === slideIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                }`}
+              >
+                {loadedSlides.has(i) && (
+                  <img
+                    src={step.src}
+                    alt={step.title}
+                    className="w-full h-full object-contain"
+                    loading={i === 0 ? 'eager' : 'lazy'}
+                  />
+                )}
+              </div>
+            ))}
+
+            {/* Prev / Next arrows */}
+            <button
+              onClick={() => goTo(slideIndex - 1)}
+              aria-label="Previous step"
+              className="absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-black/50 hover:bg-black/70 text-white transition-colors"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              onClick={() => goTo(slideIndex + 1)}
+              aria-label="Next step"
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full bg-black/50 hover:bg-black/70 text-white transition-colors"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
+            {/* Step badge */}
+            <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-studio-accent/90 text-white text-xs font-semibold">
+              {currentStep.label} of {totalSlides}
+            </div>
+          </div>
+
+          {/* Caption */}
+          <div className="px-6 pb-5">
+            <p className="text-sm font-semibold text-studio-text">{currentStep.title}</p>
+            <p className="text-xs text-studio-text-muted mt-1 leading-relaxed">{currentStep.description}</p>
+          </div>
+        </div>
+
+        {/* Error card */}
         {error ? (
-          <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-4">
-            <p className="text-sm text-red-300 mb-3">{error}</p>
+          <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-5 py-4 flex items-start gap-4">
+            <div className="flex-1">
+              <p className="text-sm text-red-300">{error}</p>
+            </div>
             <button
               onClick={() => {
                 hasStartedRef.current = false;
                 setError(null);
                 setRetryNonce((n) => n + 1);
               }}
-              className="px-4 py-2 text-sm rounded bg-studio-accent hover:bg-studio-accent-hover text-white"
+              className="shrink-0 px-4 py-1.5 text-sm rounded bg-studio-accent hover:bg-studio-accent-hover text-white"
             >
               Retry
             </button>
