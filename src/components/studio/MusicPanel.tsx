@@ -1,7 +1,7 @@
 import { useStudioStore } from '@/store/useStudioStore';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { getCurrentProjectId, uploadProjectAsset } from '@/lib/api';
+import { getCurrentProjectId, getStockMusicUrls, uploadProjectAsset } from '@/lib/api';
 import { toast } from 'sonner';
 
 const CATEGORIES = ['Acoustic', 'Afrobeats', 'Chill', 'Christmas', 'Corporate', 'Electro', 'Latin', 'Rock'];
@@ -13,6 +13,18 @@ export function MusicPanel() {
   const projectId = searchParams.get('projectId') || getCurrentProjectId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const stockUrlsRef = useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    getStockMusicUrls().then((urls) => {
+      stockUrlsRef.current = urls;
+      // If current category has no assetUrl yet, populate it now
+      if (music.category !== 'Uploaded' && !music.assetUrl && urls[music.category]) {
+        update({ assetUrl: urls[music.category] });
+      }
+    }).catch(() => undefined);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleUploadMusic = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -77,7 +89,7 @@ export function MusicPanel() {
                   value={music.category}
                   onChange={(e) => {
                     const cat = e.target.value;
-                    update({ category: cat, trackName: cat, assetUrl: undefined });
+                    update({ category: cat, trackName: cat, assetUrl: stockUrlsRef.current[cat] });
                   }}
                   className="w-full h-9 px-3 text-sm rounded bg-studio-surface border border-studio-border text-studio-text appearance-none"
                 >

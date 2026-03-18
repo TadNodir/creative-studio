@@ -1,4 +1,4 @@
-import { X, Download, ChevronDown, ExternalLink, Info } from 'lucide-react';
+import { X, Download, ChevronDown, ExternalLink } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useStudioStore } from '@/store/useStudioStore';
 import { getCurrentProjectId, getProject, getRenderDownloadUrl, getRenderStatus, queueExport, saveProjectSpec, type ProjectRender, type RenderKind } from '@/lib/api';
@@ -12,7 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 type ExportUiState =
   | { phase: 'idle' }
@@ -24,18 +23,18 @@ export function TopBar() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const spec = useStudioStore((s) => s.spec);
-  const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportState, setExportState] = useState<ExportUiState>({ phase: 'idle' });
   const [renderHistory, setRenderHistory] = useState<ProjectRender[]>([]);
   const projectId = searchParams.get('projectId') || getCurrentProjectId();
   const pollTimerRef = useRef<number | null>(null);
+  const saveTimerRef = useRef<number | null>(null);
+  const initializedRef = useRef(false);
 
   useEffect(() => {
     return () => {
-      if (pollTimerRef.current) {
-        window.clearTimeout(pollTimerRef.current);
-      }
+      if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
   }, []);
 
@@ -47,21 +46,19 @@ export function TopBar() {
     void refreshRenderHistory(projectId);
   }, [projectId]);
 
-  const handleSave = async () => {
-    if (!projectId) {
-      toast.error('No project selected yet. Generate a creative first.');
+  // Debounced auto-save: skip the very first render, then save 1.5 s after the last change
+  useEffect(() => {
+    if (!initializedRef.current) {
+      initializedRef.current = true;
       return;
     }
-    setSaving(true);
-    try {
-      await saveProjectSpec(projectId, spec);
-      toast.success('Project saved successfully!');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to save project');
-    } finally {
-      setSaving(false);
-    }
-  };
+    if (!projectId) return;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      void saveProjectSpec(projectId, spec).catch(() => undefined);
+    }, 1500);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spec, projectId]);
 
   const handleExport = async (kind: RenderKind) => {
     if (!projectId) {
@@ -70,6 +67,12 @@ export function TopBar() {
     }
     setExporting(true);
     try {
+      // Flush any pending auto-save before queueing the export
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      await saveProjectSpec(projectId, spec).catch(() => undefined);
       const { renderJobId } = await queueExport(projectId, kind);
       setExportState({ phase: 'queued', kind, renderJobId });
       await refreshRenderHistory(projectId);
@@ -254,33 +257,6 @@ export function TopBar() {
             )}
           </DropdownMenuContent>
         </DropdownMenu>
-        <button
-          onClick={handleSave}
-          disabled={saving}
-          className="px-2.5 md:px-4 py-1.5 text-xs rounded bg-studio-surface hover:bg-studio-surface-hover text-studio-text font-medium border border-studio-border transition-colors disabled:opacity-50"
-        >
-          {saving ? 'Saving...' : 'Save Project'}
-        </button>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label="Action info"
-              className="p-1.5 rounded border border-studio-border bg-studio-surface hover:bg-studio-surface-hover text-studio-text-muted transition-colors"
-            >
-              <Info className="w-4 h-4" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" align="end" className="max-w-xs text-xs leading-5">
-            <div>
-              Save Project stores your latest timeline edits.
-              <br />
-              Export Preview (Fast) renders quickly for review.
-              <br />
-              Export Final (HD) renders the high-quality delivery file.
-            </div>
-          </TooltipContent>
-        </Tooltip>
         <button
           onClick={() => navigate('/studio')}
           className="p-1.5 rounded hover:bg-studio-surface-hover text-studio-text-muted transition-colors"

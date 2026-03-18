@@ -220,6 +220,11 @@ export async function saveProjectSpec(projectId: string, spec: ProjectSpec): Pro
   return { success: true };
 }
 
+export async function getStockMusicUrls(): Promise<Record<string, string>> {
+  const res = await apiFetch<{ urls: Record<string, string> }>('/api/music/stock');
+  return res.urls;
+}
+
 export async function queueExport(projectId: string, kind: RenderKind = 'preview'): Promise<ExportResponse> {
   return apiFetch<ExportResponse>(`/api/projects/${encodeURIComponent(projectId)}/export`, {
     method: 'POST',
