@@ -189,7 +189,7 @@ export function PreviewCanvas() {
         {
           el: voiceAudioRef.current,
           enabled: Boolean(voice.enabled && voice.ttsAssetUrl),
-          volume: 1,
+          volume: 0.85,
           endedRef: voiceEndedRef,
         },
       ];
@@ -309,6 +309,9 @@ export function PreviewCanvas() {
                 <img src={endScreen.logoUrl} className="w-14 h-14 mx-auto mb-3 rounded object-contain" />
               )}
               <h3 className="text-lg font-bold text-gray-900 pr-12">{endScreen.companyName}</h3>
+              {endScreen.address ? (
+                <p className="text-sm text-gray-500 mt-1">{endScreen.address}</p>
+              ) : null}
               <p className="text-sm text-gray-500 mt-1 flex items-center justify-center gap-1">
                 <Phone className="w-3 h-3" />
                 {endScreen.phone || '[phone number here]'}

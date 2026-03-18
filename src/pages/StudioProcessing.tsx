@@ -15,13 +15,13 @@ const STATUS_TEXTS = [
 
 const TUTORIAL_STEPS = [
   {
-    src: '/Part1.gif',
+    src: '/Part1.mp4',
     label: 'Step 1',
     title: 'Generate Your Video',
     description: 'Enter your business URL or name and let the studio scrape your content, pick photos, and draft a voiceover script automatically.',
   },
   {
-    src: '/Part2.gif',
+    src: '/Part2.mp4',
     label: 'Step 2',
     title: 'Edit & Export',
     description: 'Customise scenes, swap images, tweak the voiceover script, adjust branding colours, and export your finished video in one click.',
@@ -192,7 +192,7 @@ export default function StudioProcessing() {
             </div>
           </div>
 
-          {/* GIF display */}
+          {/* Video display */}
           <div className="relative mx-6 mb-3 rounded-xl overflow-hidden bg-black aspect-video">
             {TUTORIAL_STEPS.map((step, i) => (
               <div
@@ -202,11 +202,13 @@ export default function StudioProcessing() {
                 }`}
               >
                 {loadedSlides.has(i) && (
-                  <img
+                  <video
                     src={step.src}
-                    alt={step.title}
                     className="w-full h-full object-contain"
-                    loading={i === 0 ? 'eager' : 'lazy'}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
                   />
                 )}
               </div>
