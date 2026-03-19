@@ -298,29 +298,39 @@ export function PreviewCanvas() {
 
         {/* End screen overlay */}
         {showEndOverlay && endScreen.enabled && (
-          <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-            <div className="relative bg-white rounded-xl p-6 text-center max-w-[360px] w-full shadow-2xl">
+          <div className="absolute inset-0 bg-black/[0.52] flex items-center justify-center">
+            <div className="relative bg-white/97 rounded-2xl shadow-2xl flex items-center gap-4 px-7 py-6 w-[88%] max-w-[580px]">
+              {/* QR — top-right corner */}
               {showQR ? (
-                <div className="absolute top-3 right-3 w-12 h-12 bg-white rounded-md p-1 border border-gray-200 shadow-sm">
+                <div className="absolute top-3 right-3 w-11 h-11 bg-white rounded-lg p-1 border border-gray-200">
                   <img src={qrImageUrl} alt="QR code" className="w-full h-full object-contain" />
                 </div>
               ) : null}
-              {endScreen.logoUrl && (
-                <img src={endScreen.logoUrl} className="w-14 h-14 mx-auto mb-3 rounded object-contain" />
-              )}
-              <h3 className="text-lg font-bold text-gray-900 pr-12">{endScreen.companyName}</h3>
-              {endScreen.address ? (
-                <p className="text-sm text-gray-500 mt-1">{endScreen.address}</p>
-              ) : null}
-              <p className="text-sm text-gray-500 mt-1 flex items-center justify-center gap-1">
-                <Phone className="w-3 h-3" />
-                {endScreen.phone || '[phone number here]'}
-              </p>
-              <p className="text-sm text-gray-500 mt-1 flex items-center justify-center gap-1">
-                <Globe className="w-3 h-3" />
-                {endScreen.websiteUrl}
-              </p>
-              <div className="mt-3 h-1 rounded" style={{ backgroundColor: endScreen.accentColor }} />
+              {/* Logo */}
+              <div
+                className="w-14 h-14 shrink-0 rounded-xl overflow-hidden flex items-center justify-center bg-black/5"
+                style={{ border: `2px solid ${endScreen.accentColor}` }}
+              >
+                {endScreen.logoUrl ? (
+                  <img src={endScreen.logoUrl} className="w-full h-full object-cover" />
+                ) : (
+                  <span className="text-xs font-bold" style={{ color: endScreen.accentColor }}>LOGO</span>
+                )}
+              </div>
+              {/* Info */}
+              <div className="flex-1 min-w-0" style={{ paddingRight: showQR ? '52px' : undefined }}>
+                <p className="text-base font-bold text-gray-900 leading-snug">{endScreen.companyName}</p>
+                {endScreen.address ? (
+                  <p className="text-xs text-gray-500 mt-0.5">{endScreen.address}</p>
+                ) : null}
+                {endScreen.phone ? (
+                  <p className="text-xs text-gray-500 mt-0.5">{endScreen.phone}</p>
+                ) : null}
+                {endScreen.websiteUrl ? (
+                  <p className="text-xs font-semibold mt-1" style={{ color: endScreen.accentColor }}>{endScreen.websiteUrl}</p>
+                ) : null}
+                <div className="mt-2 h-0.5 rounded w-1/2" style={{ backgroundColor: endScreen.accentColor }} />
+              </div>
             </div>
           </div>
         )}
