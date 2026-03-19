@@ -116,6 +116,7 @@ export function PreviewCanvas() {
   const outgoingScene = isTransitionWindow ? scenes[activeIdxByTime] : scene;
   const incomingScene = isTransitionWindow ? scenes[activeIdxByTime + 1] : undefined;
   const incomingTransition = incomingScene?.transition ?? 'fade';
+  const [isHovered, setIsHovered] = useState(false);
   const musicAudioRef = useRef<HTMLAudioElement | null>(null);
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const wasPlayingRef = useRef(false);
@@ -228,7 +229,11 @@ export function PreviewCanvas() {
 
   return (
     <div className="flex items-center justify-center flex-1 min-w-0 bg-studio-bg p-2 md:p-3 lg:p-4">
-      <div className="relative w-full max-w-[820px] lg:max-w-[980px] xl:max-w-[1180px] 2xl:max-w-[1320px] max-h-[calc(100vh-300px)] lg:max-h-[calc(100vh-280px)] xl:max-h-[calc(100vh-250px)] aspect-video rounded-lg overflow-hidden shadow-2xl border border-studio-border">
+      <div
+        className="relative w-full max-w-[820px] lg:max-w-[980px] xl:max-w-[1180px] 2xl:max-w-[1320px] max-h-[calc(100vh-300px)] lg:max-h-[calc(100vh-280px)] xl:max-h-[calc(100vh-250px)] aspect-video rounded-lg overflow-hidden shadow-2xl border border-studio-border"
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+      >
         {/* Scene image */}
         <SceneVisual
           scene={outgoingScene}
@@ -243,8 +248,8 @@ export function PreviewCanvas() {
           />
         ) : null}
 
-        {/* Play/Pause button overlay */}
-        <div className="absolute inset-0 flex items-center justify-center">
+        {/* Play/Pause button overlay — visible on hover or while playing */}
+        <div className={`absolute inset-0 flex items-center justify-center transition-opacity duration-200 ${isHovered || !isPlaying ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
           <button
             onClick={handlePlayToggle}
             className="w-12 h-12 md:w-16 md:h-16 rounded-full bg-black/50 flex items-center justify-center backdrop-blur-sm cursor-pointer hover:bg-black/70 transition-colors"
