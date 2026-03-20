@@ -83,7 +83,6 @@ export function Timeline() {
   }, [totalDuration]);
 
   const handleTimelineMouseDown = (e: React.MouseEvent) => {
-    e.preventDefault();
     isDragging.current = true;
     const t = getTimeFromX(e.clientX);
     setCurrentTime(t);
@@ -106,7 +105,6 @@ export function Timeline() {
       const t = getTimeFromX(e.clientX);
       setCurrentTime(t);
       const store = useStudioStore.getState();
-      const total = Math.max(1, store.spec.format.durationSec || 30);
       const endStart = store.spec.scenes.length > 0
         ? store.spec.scenes[store.spec.scenes.length - 1]!.endSec
         : 0;
@@ -238,7 +236,7 @@ export function Timeline() {
             </div>
 
             {/* Track bars */}
-            <div className="space-y-0.5">
+            <div className="space-y-0.5" onMouseDown={(e) => e.stopPropagation()}>
               {TRACK_SECTION_MAP.map((track) => {
                 const enabled = tracks[track.trackKey].enabled;
                 const activeDurationSec =
