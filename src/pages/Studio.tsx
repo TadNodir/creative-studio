@@ -12,7 +12,13 @@ import {
 import { useStudioStore } from '@/store/useStudioStore';
 import { ProjectSpec } from '@/types/projectSpec';
 import { toast } from 'sonner';
-import { Search, CheckCircle, Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2, Zap, Sliders, TvMinimalPlay } from 'lucide-react';
+
+const FEATURES = [
+  { icon: Zap,            label: 'Ad-ready in under 60 seconds' },
+  { icon: TvMinimalPlay,  label: 'Broadcast-quality output' },
+  { icon: Sliders,        label: 'Fully customisable — free' },
+];
 
 const StudioPage = () => {
   const navigate = useNavigate();
@@ -51,17 +57,11 @@ const StudioPage = () => {
       try {
         setSuggesting(true);
         const candidates = await suggestBusinessCandidates(query);
-        if (!cancelled) {
-          setBusinessCandidates(candidates);
-        }
+        if (!cancelled) setBusinessCandidates(candidates);
       } catch {
-        if (!cancelled) {
-          setBusinessCandidates([]);
-        }
+        if (!cancelled) setBusinessCandidates([]);
       } finally {
-        if (!cancelled) {
-          setSuggesting(false);
-        }
+        if (!cancelled) setSuggesting(false);
       }
     }, 300);
 
@@ -128,26 +128,47 @@ const StudioPage = () => {
   };
 
   return (
-    <div className="dark min-h-screen bg-studio-bg flex flex-col items-center justify-center px-4">
-      {/* Glow effect */}
-      <div className="w-48 h-1 bg-studio-accent rounded-full mb-6 shadow-[0_0_60px_20px_hsl(var(--studio-glow)/0.4)]" />
+    <div className="dark min-h-screen bg-studio-bg flex flex-col items-center justify-center px-4 overflow-hidden relative">
 
-      <img src="/logo.svg" alt="tADnar Creative Studio" className="h-10 mb-6" />
+      {/* Animated background blobs */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-40 -left-40 w-[600px] h-[600px] rounded-full opacity-20 blur-3xl animate-blob-a"
+        style={{ background: 'radial-gradient(circle, hsl(263 80% 60%), transparent 70%)' }}
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-40 -right-40 w-[500px] h-[500px] rounded-full opacity-15 blur-3xl animate-blob-b"
+        style={{ background: 'radial-gradient(circle, hsl(220 80% 55%), transparent 70%)' }}
+      />
 
-      <h1 className="text-3xl sm:text-4xl md:text-6xl font-bold text-studio-text text-center leading-tight mb-2">
-        No Creative? No Problem.
+      {/* Logo */}
+      <div className="animate-fade-up delay-75 mb-8">
+        <img src="/logo.svg" alt="tADnar Creative Studio" className="h-9" />
+      </div>
+
+      {/* Eyebrow */}
+      <p className="animate-fade-up delay-150 text-[11px] font-bold tracking-[0.3em] uppercase text-studio-accent mb-5">
+        Ad generation, reimagined
+      </p>
+
+      {/* Pulsing glow bar */}
+      <div className="animate-glow-pulse w-32 h-[3px] bg-studio-accent rounded-full mb-8" />
+
+      {/* Headline */}
+      <h1 className="animate-fade-up delay-250 text-4xl sm:text-5xl md:text-[68px] font-extrabold text-studio-text text-center leading-[1.08] tracking-tight mb-4 max-w-3xl">
+        Turn any business<br />
+        <span className="text-studio-text-muted font-bold">into a broadcast ad.</span>
       </h1>
-      <h2 className="text-3xl sm:text-4xl md:text-6xl font-bold text-studio-text-muted text-center leading-tight mb-6 md:mb-8">
-        We've got you covered.
-      </h2>
 
-      <p className="text-xs sm:text-sm text-studio-text-muted text-center mb-6 md:mb-8 max-w-lg px-2">
-        Type your business name or URL, and we'll turn it into a TV ad—instantly.
+      {/* Subline */}
+      <p className="animate-fade-up delay-350 text-sm sm:text-base text-studio-text-muted text-center mb-10 max-w-md leading-relaxed">
+        Paste your website URL or business name. We scrape your brand, select the visuals,
+        write the voiceover, and deliver a polished video — ready to air.
       </p>
 
       {/* Search input */}
-      <div className="relative w-full max-w-xl mb-8">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-studio-text-dim" />
+      <div className="animate-fade-up delay-450 relative w-full max-w-xl mb-5">
         <input
           type="text"
           value={value}
@@ -156,16 +177,28 @@ const StudioPage = () => {
             setSelectedPlaceId(null);
           }}
           onKeyDown={(e) => e.key === 'Enter' && handleGenerate()}
-          placeholder="Enter your website URL or business name"
-          className="w-full h-12 pl-10 pr-4 rounded-lg bg-white text-gray-900 text-sm placeholder:text-gray-400 shadow-lg border-0 focus:outline-none focus:ring-2 focus:ring-studio-accent"
+          placeholder="yourwebsite.com or business name"
+          className="w-full h-14 pl-5 pr-14 rounded-xl bg-white text-gray-900 text-sm placeholder:text-gray-400 shadow-xl border-0 focus:outline-none focus:ring-2 focus:ring-studio-accent"
         />
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-16 h-0.5 bg-studio-accent rounded-full" />
+        <button
+          onClick={handleGenerate}
+          disabled={generateDisabled}
+          aria-label="Generate"
+          className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg bg-studio-accent hover:bg-studio-accent-hover disabled:opacity-40 flex items-center justify-center transition-colors"
+        >
+          {loading
+            ? <Loader2 className="w-4 h-4 text-white animate-spin" />
+            : <ArrowRight className="w-4 h-4 text-white" />
+          }
+        </button>
+
         {!isUrlInput && urlInput.length > 0 && /\.(com|net|org|io|co|de|ai|app|dev|shop|store)(\/|$)/i.test(urlInput) && (
-          <p className="mt-2 text-xs text-studio-text-muted">Tip: use full URL format like `https://example.com` for website mode.</p>
+          <p className="mt-2 text-xs text-studio-text-muted">Tip: use the full URL like `https://example.com` to switch to website mode.</p>
         )}
 
+        {/* Suggestions dropdown */}
         {!isUrlInput && (suggesting || businessCandidates.length > 0) && (
-          <div className="absolute top-[calc(100%+8px)] left-0 right-0 z-20 rounded-xl border border-studio-border bg-studio-bg shadow-xl max-h-64 overflow-y-auto">
+          <div className="absolute top-[calc(100%+8px)] left-0 right-0 z-20 rounded-xl border border-studio-border bg-studio-bg shadow-2xl max-h-64 overflow-y-auto">
             <div className="px-3 py-2 text-[11px] uppercase tracking-[0.15em] text-studio-text-dim border-b border-studio-border">
               {suggesting ? 'Searching places...' : `${businessCandidates.length} suggestion${businessCandidates.length === 1 ? '' : 's'}`}
             </div>
@@ -191,24 +224,34 @@ const StudioPage = () => {
         )}
       </div>
 
-      <button
-        onClick={handleGenerate}
-        disabled={generateDisabled}
-        className="px-8 py-3 rounded-lg bg-studio-cta hover:bg-studio-cta-hover text-white font-semibold transition-colors disabled:opacity-50 flex items-center gap-2 mb-10"
-      >
-        {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-        Generate a creative
-      </button>
-
-      {!isUrlInput && selectedPlaceId && (
-        <p className="text-xs text-studio-text-muted mb-8">Generating timeline from selected business...</p>
-      )}
+      {/* Main CTA button */}
+      <div className="animate-fade-up delay-550 mb-12">
+        <button
+          onClick={handleGenerate}
+          disabled={generateDisabled}
+          className="btn-shimmer px-10 py-3.5 rounded-xl text-white font-semibold text-sm shadow-lg disabled:opacity-40 flex items-center gap-2 transition-opacity"
+        >
+          {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+          Generate my ad
+          {!loading && <ArrowRight className="w-4 h-4" />}
+        </button>
+        {!isUrlInput && selectedPlaceId && (
+          <p className="text-xs text-studio-text-muted mt-3 text-center">Generating from selected business…</p>
+        )}
+      </div>
 
       {/* Feature badges */}
-      <div className="flex flex-wrap justify-center gap-3 md:gap-6 text-xs sm:text-sm text-studio-text-muted px-2">
-        <span className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> Video ready in less than 30 seconds</span>
-        <span className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> 100% free</span>
-        <span className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-green-500" /> Based on your business & customizable</span>
+      <div className="flex flex-wrap justify-center gap-4 md:gap-8">
+        {FEATURES.map(({ icon: Icon, label }, i) => (
+          <div
+            key={label}
+            className={`animate-fade-up flex items-center gap-2 text-xs sm:text-sm text-studio-text-muted`}
+            style={{ animationDelay: `${650 + i * 100}ms` }}
+          >
+            <Icon className="w-4 h-4 text-studio-accent shrink-0" />
+            {label}
+          </div>
+        ))}
       </div>
     </div>
   );

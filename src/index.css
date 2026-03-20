@@ -92,6 +92,62 @@
   }
 }
 
+/* Landing page animations */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(28px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.55; box-shadow: 0 0 40px 12px hsl(263 80% 60% / 0.3); }
+  50%       { opacity: 1;    box-shadow: 0 0 90px 28px hsl(263 80% 60% / 0.55); }
+}
+@keyframes blob-drift-a {
+  0%, 100% { transform: translate(0px,   0px)  scale(1);    }
+  33%       { transform: translate(40px, -30px) scale(1.06); }
+  66%       { transform: translate(-25px, 18px) scale(0.96); }
+}
+@keyframes blob-drift-b {
+  0%, 100% { transform: translate(0px,   0px)  scale(1);    }
+  40%       { transform: translate(-35px, 22px) scale(1.05); }
+  70%       { transform: translate(20px, -15px) scale(0.97); }
+}
+@keyframes shimmer-slide {
+  0%   { background-position: -200% center; }
+  100% { background-position:  200% center; }
+}
+
+.animate-fade-up   { animation: fade-up  0.75s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-fade-in   { animation: fade-in  0.6s  ease both; }
+.animate-glow-pulse { animation: glow-pulse 3.2s ease-in-out infinite; }
+.animate-blob-a    { animation: blob-drift-a 14s ease-in-out infinite; }
+.animate-blob-b    { animation: blob-drift-b 18s ease-in-out infinite; }
+
+/* Stagger helpers */
+.delay-75  { animation-delay:  75ms; }
+.delay-150 { animation-delay: 150ms; }
+.delay-250 { animation-delay: 250ms; }
+.delay-350 { animation-delay: 350ms; }
+.delay-450 { animation-delay: 450ms; }
+.delay-550 { animation-delay: 550ms; }
+.delay-650 { animation-delay: 650ms; }
+.delay-750 { animation-delay: 750ms; }
+
+/* CTA shimmer */
+.btn-shimmer {
+  background-size: 200% auto;
+  background-image: linear-gradient(
+    90deg,
+    hsl(263 70% 58%),
+    hsl(263 90% 72%),
+    hsl(263 70% 58%)
+  );
+  animation: shimmer-slide 3s linear infinite;
+}
+
 /* Studio scrollbar */
 .studio-scrollbar::-webkit-scrollbar {
   width: 6px;
