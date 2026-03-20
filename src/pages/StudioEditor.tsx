@@ -16,7 +16,7 @@ import { useStudioStore } from '@/store/useStudioStore';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { X } from 'lucide-react';
-import { getCurrentProjectId, getProject, setCurrentProjectId } from '@/lib/api';
+import { getCurrentProjectId, getProject, getStockMusicUrls, setCurrentProjectId } from '@/lib/api';
 import { toast } from 'sonner';
 
 const PANELS: Record<string, React.FC> = {
@@ -42,12 +42,28 @@ const PANEL_TITLES: Record<string, string> = {
 const StudioEditor = () => {
   const selectedSection = useStudioStore((s) => s.ui.selectedSection);
   const setSpec = useStudioStore((s) => s.setSpec);
+  const updateMusic = useStudioStore((s) => s.updateMusic);
   const PanelComponent = PANELS[selectedSection] || SlideshowPanel;
   const isMobile = useIsMobile();
   const [panelOpen, setPanelOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const currentProjectId = searchParams.get('projectId') || getCurrentProjectId();
   const lastLoadedProjectIdRef = useRef<string | null>(null);
+
+  // Bootstrap music assetUrl as soon as the editor loads, not only when
+  // the Music panel is first opened.
+  useEffect(() => {
+    const music = useStudioStore.getState().spec.tracks.music;
+    if (music.category === 'Uploaded' || music.assetUrl) return;
+    getStockMusicUrls()
+      .then((urls) => {
+        const current = useStudioStore.getState().spec.tracks.music;
+        if (!current.assetUrl && current.category !== 'Uploaded' && urls[current.category]) {
+          updateMusic({ assetUrl: urls[current.category] });
+        }
+      })
+      .catch(() => undefined);
+  }, [updateMusic]);
 
   useEffect(() => {
     if (!currentProjectId) return;
