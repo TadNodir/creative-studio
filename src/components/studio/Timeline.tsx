@@ -160,7 +160,11 @@ export function Timeline() {
 
         {/* Timeline content */}
         <div className="flex-1 min-w-0 overflow-hidden">
-          <div className="relative pt-4 md:pt-5">
+          <div
+            ref={timelineRef}
+            className="relative pt-4 md:pt-5 cursor-pointer select-none"
+            onMouseDown={handleTimelineMouseDown}
+          >
             {/* Global playhead across slides + track rows */}
             <div
               className="absolute top-0 bottom-0 w-[2px] bg-slate-100 z-20"
@@ -170,6 +174,7 @@ export function Timeline() {
                 className="absolute -left-3 -right-3 -top-3 -bottom-2 cursor-ew-resize"
                 onMouseDown={handlePlayheadMouseDown}
               />
+              {/* Top triangle */}
               <div
                 className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-[88%] w-0 h-0 border-l-[8px] border-r-[8px] border-b-[12px] border-l-transparent border-r-transparent border-b-slate-100 cursor-ew-resize"
                 onMouseDown={handlePlayheadMouseDown}
@@ -179,9 +184,7 @@ export function Timeline() {
 
             {/* Scene thumbnails */}
             <div
-              ref={timelineRef}
-              className="flex relative mb-3 md:mb-4 cursor-pointer select-none"
-              onMouseDown={handleTimelineMouseDown}
+              className="flex relative mb-3 md:mb-4"
             >
             {scenes.map((scene, i) => {
               const active = !isEndWindow && ((isPlaying ? activeSceneAtTime?.id : selectedSceneId) === scene.id);
