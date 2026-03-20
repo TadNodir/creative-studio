@@ -1,6 +1,6 @@
 import { useStudioStore, SCENE_GRADIENTS } from '@/store/useStudioStore';
 import { Globe, Phone, Pause } from 'lucide-react';
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Scene, SceneTransition } from '@/types/projectSpec';
 
 const TRANSITION_SEC = 0.45;
