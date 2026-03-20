@@ -83,7 +83,6 @@ export function Timeline() {
   }, [totalDuration]);
 
   const handleTimelineMouseDown = (e: React.MouseEvent) => {
-    e.preventDefault();
     isDragging.current = true;
     const t = getTimeFromX(e.clientX);
     setCurrentTime(t);
@@ -106,7 +105,6 @@ export function Timeline() {
       const t = getTimeFromX(e.clientX);
       setCurrentTime(t);
       const store = useStudioStore.getState();
-      const total = Math.max(1, store.spec.format.durationSec || 30);
       const endStart = store.spec.scenes.length > 0
         ? store.spec.scenes[store.spec.scenes.length - 1]!.endSec
         : 0;
