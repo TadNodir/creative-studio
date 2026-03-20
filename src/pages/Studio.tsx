@@ -168,7 +168,7 @@ const StudioPage = () => {
       </p>
 
       {/* Search input */}
-      <div className="animate-fade-up delay-450 relative w-full max-w-xl mb-5">
+      <div className="animate-fade-up delay-450 relative w-full max-w-xl mb-5 z-10">
         <input
           type="text"
           value={value}
@@ -198,7 +198,7 @@ const StudioPage = () => {
 
         {/* Suggestions dropdown */}
         {!isUrlInput && (suggesting || businessCandidates.length > 0) && (
-          <div className="absolute top-[calc(100%+8px)] left-0 right-0 z-20 rounded-xl border border-studio-border bg-studio-bg shadow-2xl max-h-64 overflow-y-auto">
+          <div className="absolute top-[calc(100%+8px)] left-0 right-0 z-50 rounded-xl border border-studio-border bg-studio-bg shadow-2xl max-h-64 overflow-y-auto">
             <div className="px-3 py-2 text-[11px] uppercase tracking-[0.15em] text-studio-text-dim border-b border-studio-border">
               {suggesting ? 'Searching places...' : `${businessCandidates.length} suggestion${businessCandidates.length === 1 ? '' : 's'}`}
             </div>
