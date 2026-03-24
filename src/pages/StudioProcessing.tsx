@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { getProject, getProjectGenerationStatus, queueExport } from '@/lib/api';
+import { generateCreativeFromBusinessPlaceId, generateCreativeFromUrl, getProject, getProjectGenerationStatus, queueExport } from '@/lib/api';
 import { useStudioStore } from '@/store/useStudioStore';
 import { Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -35,6 +35,8 @@ export default function StudioProcessing() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const projectId = searchParams.get('projectId');
+  const pendingUrl = searchParams.get('url');
+  const pendingPlaceId = searchParams.get('placeId');
   const setSpec = useStudioStore((s) => s.setSpec);
 
   const [status, setStatus] = useState('Preparing generation pipeline...');
@@ -88,7 +90,7 @@ export default function StudioProcessing() {
 
   // Generation polling
   useEffect(() => {
-    if (!projectId) {
+    if (!projectId && !pendingUrl && !pendingPlaceId) {
       navigate('/studio', { replace: true });
       return;
     }
@@ -99,20 +101,42 @@ export default function StudioProcessing() {
 
     const run = async () => {
       try {
+        // ── Phase 1: resolve projectId if we arrived via immediate navigation ──
+        let resolvedProjectId = projectId;
+
+        if (!resolvedProjectId && pendingUrl) {
+          setStatus('Connecting to your website...');
+          const result = await generateCreativeFromUrl(pendingUrl);
+          setSpec(result.spec);
+          resolvedProjectId = result.projectId;
+          // Replace URL so a page refresh re-polls instead of re-generating.
+          navigate(`/studio/processing?projectId=${encodeURIComponent(resolvedProjectId)}`, { replace: true });
+        } else if (!resolvedProjectId && pendingPlaceId) {
+          setStatus('Looking up business details...');
+          const result = await generateCreativeFromBusinessPlaceId(pendingPlaceId);
+          setSpec(result.spec);
+          resolvedProjectId = result.projectId;
+          navigate(`/studio/processing?projectId=${encodeURIComponent(resolvedProjectId)}`, { replace: true });
+        }
+
+        if (!resolvedProjectId) throw new Error('No project ID resolved');
+
+        // ── Phase 2: load initial spec & kick off preview render ──
         setStatus('Loading generated project...');
-        const initial = await getProject(projectId);
+        const initial = await getProject(resolvedProjectId);
         setSpec(initial.spec);
 
         setStatus('Queueing preview render...');
-        queueExport(projectId, 'preview').catch(() => undefined);
+        queueExport(resolvedProjectId, 'preview').catch(() => undefined);
 
+        // ── Phase 3: poll until enrichment + voice are ready ──
         setStatus('Optimising scenes, images, and voiceover...');
         const enrichStartedAt = Date.now();
         const enrichTimeoutMs = 120_000;
         let metStrictReady = false;
         let metFallbackReady = false;
         while (Date.now() - enrichStartedAt < enrichTimeoutMs) {
-          const generation = await getProjectGenerationStatus(projectId);
+          const generation = await getProjectGenerationStatus(resolvedProjectId);
           const voiceReady = generation.voiceReady ?? false;
           const imagesReady = generation.imagesReady ?? false;
           if (generation.generationStatus === 'ready' && voiceReady && imagesReady) {
@@ -135,9 +159,9 @@ export default function StudioProcessing() {
         }
 
         setStatus('Syncing final project state...');
-        const refreshed = await getProject(projectId);
+        const refreshed = await getProject(resolvedProjectId);
         setSpec(refreshed.spec);
-        navigate(`/studio/editor?projectId=${encodeURIComponent(projectId)}`, { replace: true });
+        navigate(`/studio/editor?projectId=${encodeURIComponent(resolvedProjectId)}`, { replace: true });
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Generation failed');
       } finally {
@@ -146,7 +170,7 @@ export default function StudioProcessing() {
     };
 
     void run();
-  }, [navigate, projectId, retryNonce, setSpec]);
+  }, [navigate, projectId, pendingUrl, pendingPlaceId, retryNonce, setSpec]);
 
   const currentStep = TUTORIAL_STEPS[slideIndex]!;
 

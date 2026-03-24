@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import {
   BusinessCandidate,
   generateBusinessCandidatesOrProject,
-  generateCreativeFromBusinessPlaceId,
-  generateCreativeFromUrl,
   isValidWebsiteUrl,
   normalizeUrlInput,
   suggestBusinessCandidates,
@@ -73,33 +71,39 @@ const StudioPage = () => {
 
   const handleGenerate = async () => {
     if (!value.trim()) { toast.error('Please enter a value'); return; }
+
+    if (isValidWebsiteUrl(value)) {
+      // Navigate immediately — the processing page owns the API call for URL inputs.
+      // This hides the 2-5 s server response behind the processing page's existing
+      // spinner and rotating messages instead of blocking the landing page.
+      const normalized = normalizeUrlInput(value);
+      setBusinessCandidates([]);
+      setSelectedPlaceId(null);
+      navigate(`/studio/processing?url=${encodeURIComponent(normalized)}`);
+      return;
+    }
+
     setLoading(true);
     try {
-      if (isValidWebsiteUrl(value)) {
-        const normalized = normalizeUrlInput(value);
-        const result = await generateCreativeFromUrl(normalized);
+      if (selectedPlaceId) {
+        // placeId already resolved — navigate immediately, processing page calls the API.
+        const id = selectedPlaceId;
         setBusinessCandidates([]);
         setSelectedPlaceId(null);
-        completeGeneratedProject(result);
+        navigate(`/studio/processing?placeId=${encodeURIComponent(id)}`);
       } else {
-        if (selectedPlaceId) {
-          const resolved = await generateCreativeFromBusinessPlaceId(selectedPlaceId);
+        // Business query: must await to know whether we get candidates or a direct project.
+        const result = await generateBusinessCandidatesOrProject(value);
+        if ('projectId' in result) {
           setBusinessCandidates([]);
           setSelectedPlaceId(null);
-          completeGeneratedProject(resolved);
+          completeGeneratedProject(result);
         } else {
-          const result = await generateBusinessCandidatesOrProject(value);
-          if ('projectId' in result) {
-            setBusinessCandidates([]);
-            setSelectedPlaceId(null);
-            completeGeneratedProject(result);
+          setBusinessCandidates(result.candidates);
+          if (result.candidates.length === 0) {
+            toast.error('No candidates found. Try a more specific business query.');
           } else {
-            setBusinessCandidates(result.candidates);
-            if (result.candidates.length === 0) {
-              toast.error('No candidates found. Try a more specific business query.');
-            } else {
-              toast.info('Select a business match below');
-            }
+            toast.info('Select a business match below');
           }
         }
       }
@@ -110,21 +114,12 @@ const StudioPage = () => {
     }
   };
 
-  const handleSelectCandidate = async (candidate: BusinessCandidate) => {
-    setSelectedPlaceId(candidate.placeId);
+  const handleSelectCandidate = (candidate: BusinessCandidate) => {
+    // Navigate immediately — processing page resolves the placeId.
     setValue(candidate.name);
     setBusinessCandidates([]);
     setSuggesting(false);
-    setLoading(true);
-    try {
-      const result = await generateCreativeFromBusinessPlaceId(candidate.placeId);
-      setSelectedPlaceId(null);
-      completeGeneratedProject(result);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to generate creative');
-    } finally {
-      setLoading(false);
-    }
+    navigate(`/studio/processing?placeId=${encodeURIComponent(candidate.placeId)}`);
   };
 
   return (
